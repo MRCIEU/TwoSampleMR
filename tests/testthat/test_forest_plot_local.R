@@ -23,8 +23,13 @@ test_that("forest plots report the metadata needed for local outcome IDs", {
       )
     }
   )
+  results <- local_forest_plot_results()
+  formatted <- expect_no_warning(format_mr_results(results))
+  expect_s3_class(formatted, "data.frame")
+  expect_equal(nrow(formatted), 0L)
+
   expect_no_warning(expect_error(
-    forest_plot(local_forest_plot_results()),
+    forest_plot(results),
     "For local outcomes, set ao_slc = FALSE and supply sample_size and subcategory",
     fixed = TRUE
   ))
