@@ -13,7 +13,7 @@
 #' including sample size and outcome category.
 #' This assumes the MR analysis was performed using outcome GWAS(s) contained in OpenGWAS.
 #'
-#' If \code{ao_slc} is set to \code{TRUE} then the user must supply their own study level characteristics.
+#' If \code{ao_slc} is set to \code{FALSE} then the user must supply their own study level characteristics.
 #' This is useful when the user has supplied their own outcome GWAS results (i.e. they are not in OpenGWAS).
 #'
 #' @param mr_res Results from [mr()].
@@ -91,6 +91,10 @@ format_mr_results <- function(
     index = dat$index,
     stringsAsFactors = FALSE
   )
+
+  if (nrow(dat) == 0L) {
+    return(dat)
+  }
 
   # if (fix_capitals)
   # {
@@ -553,6 +557,16 @@ forest_plot <- function(
     ao_slc = ao_slc,
     priority = priority
   )
+  if (nrow(dat) == 0L) {
+    message <- "No results to plot. Check the selected MR methods."
+    if (ao_slc) {
+      message <- paste(
+        message,
+        "For local outcomes, set ao_slc = FALSE and supply sample_size and subcategory."
+      )
+    }
+    stop(message, call. = FALSE)
+  }
   if (group_single_categories) {
     temp <- subset(dat, !duplicated(outcome))
     tab <- table(temp$subcategory)
