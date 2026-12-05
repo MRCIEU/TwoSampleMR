@@ -68,3 +68,9 @@ test_that("harmonise_data works when there are no matching SNPs.", {
     expect_equal(nrow(result), 0)
   }
 })
+
+test_that("harmonise_data explains when outcome extraction returned no data", {
+  expect_error(harmonise_data(df_exp, NULL), "No outcome data.*requested SNPs")
+  expect_error(harmonise_data(df_exp, data.frame()), "No outcome data.*requested SNPs")
+  expect_equal(nrow(harmonise_data(df_exp, df_out[0, ])), 0)
+})
