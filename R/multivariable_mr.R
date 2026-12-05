@@ -327,8 +327,21 @@ mv_extract_exposures_local <- function(
   }) %>%
     dplyr::bind_rows()
 
-  stopifnot(length(unique(d1$id)) == length(unique(id_exposure)))
+  if (!"id.outcome" %in% names(d1)) {
+    stop("Local exposure data are missing the id.outcome column.", call. = FALSE)
+  }
+
   d1 <- subset(d1, mr_keep.outcome)
+  available_ids <- unique(d1$id.outcome)
+  missing_ids <- setdiff(id_exposure, available_ids)
+  unexpected_ids <- setdiff(available_ids, id_exposure)
+  if (length(missing_ids) || length(unexpected_ids)) {
+    details <- c(
+      if (length(missing_ids)) paste("Missing exposure IDs:", paste(missing_ids, collapse = ", ")),
+      if (length(unexpected_ids)) paste("Unexpected exposure IDs:", paste(unexpected_ids, collapse = ", "))
+    )
+    stop("Exposure IDs differ after variant selection. ", paste(details, collapse = ". "), call. = FALSE)
+  }
   d2 <- subset(d1, id.outcome != id_exposure[1])
   d1 <- convert_outcome_to_exposure(subset(d1, id.outcome == id_exposure[1]))
 
