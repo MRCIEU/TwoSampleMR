@@ -44,6 +44,6 @@ By default it uses the \code{\link[=available_outcomes]{available_outcomes()}} f
 including sample size and outcome category.
 This assumes the MR analysis was performed using outcome GWAS(s) contained in OpenGWAS.
 
-If \code{ao_slc} is set to \code{TRUE} then the user must supply their own study level characteristics.
+If \code{ao_slc} is set to \code{FALSE} then the user must supply their own study level characteristics.
 This is useful when the user has supplied their own outcome GWAS results (i.e. they are not in OpenGWAS).
 }
