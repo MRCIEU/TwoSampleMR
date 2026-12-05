@@ -59,7 +59,7 @@ Suggests:
     mr.raps,
     MRInstruments,
     randomForest,
-    testthat
+    testthat (>= 3.2.0)
 VignetteBuilder:
     knitr
 Remotes:
