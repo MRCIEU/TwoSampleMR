@@ -47,6 +47,14 @@
 harmonise_data <- function(exposure_dat, outcome_dat, action = 2) {
   stopifnot(all(action %in% 1:3))
   check_required_columns(exposure_dat, "exposure")
+  if (is.null(outcome_dat) ||
+      (is.data.frame(outcome_dat) && nrow(outcome_dat) == 0L && ncol(outcome_dat) == 0L)) {
+    stop(
+      "No outcome data to harmonise. Check whether the requested SNPs match the outcome dataset ",
+      "and whether the outcome data were formatted successfully.",
+      call. = FALSE
+    )
+  }
   check_required_columns(outcome_dat, "outcome")
   res.tab <- merge(outcome_dat, exposure_dat, by = "SNP")
   ncombinations <- length(unique(res.tab$id.outcome))

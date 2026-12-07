@@ -37,7 +37,7 @@ available_outcomes <- function(opengwas_jwt = ieugwasr::get_opengwas_jwt()) {
 #' @param proxy_splitsize The default is `500`.
 #'
 #' @export
-#' @return Dataframe of summary statistics for all available outcomes
+#' @return Data frame of outcome summary statistics, or `NULL` if no usable associations are returned.
 extract_outcome_data <- function(
   snps,
   outcomes,

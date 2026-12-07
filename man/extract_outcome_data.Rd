@@ -39,7 +39,7 @@ extract_outcome_data(
 \item{proxy_splitsize}{The default is \code{500}.}
 }
 \value{
-Dataframe of summary statistics for all available outcomes
+Data frame of outcome summary statistics, or \code{NULL} if no usable associations are returned.
 }
 \description{
 Supply the output from \code{\link[=read_exposure_data]{read_exposure_data()}} and all the SNPs therein will be queried against the requested outcomes in remote database using API.
