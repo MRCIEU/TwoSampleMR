@@ -70,6 +70,22 @@ This returns a data frame of estimates of the causal effect of the exposure on t
 
 If there were multiple exposures against multiple outcomes in `dat`, the `mr()` function will perform each MR method for each combination of exposure-outcome traits.
 
+### Interpreting the sign of the estimate
+
+The `b` column expresses the estimated change in the outcome per unit increase in the exposure, on the scales used in the two GWASs. Under the assumptions of the MR method, a negative estimate indicates a decrease on the coded outcome scale as the coded exposure increases.
+
+For a binary outcome with GWAS effects on the log-odds scale, a negative estimate corresponds to lower odds of the category coded as the event. For example, if 1 means an event occurred and 0 means it did not, a negative estimate indicates lower odds of the event. If the study reverses those codes and reports log odds for its newly coded event, the estimate changes sign.
+
+Check the phenotype definitions, units, transformations and case/control coding in the original study or dataset documentation before interpreting `b`. For OpenGWAS data, retrieve the available study metadata with [`ieugwasr::gwasinfo()`](https://mrcieu.github.io/ieugwasr/reference/gwasinfo.html):
+
+```{r, eval=FALSE}
+study_ids <- unique(c(res$id.exposure, res$id.outcome))
+study_info <- ieugwasr::gwasinfo(id = study_ids)
+study_info
+```
+
+Use any study citation provided in that record to locate the original phenotype definitions. Some OpenGWAS records lack coding information or a PubMed ID. The trait label alone cannot establish the coding. If the original source also leaves it unclear, report that uncertainty when describing the direction of the estimate.
+
 ## MR methods
 
 The list of available MR methods can be obtained:
