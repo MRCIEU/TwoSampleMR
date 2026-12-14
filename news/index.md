@@ -1,5 +1,33 @@
 # Changelog
 
+## TwoSampleMR v0.7.15
+
+- Fixed the fixed effects standard errors (IVW, Egger slope and Egger
+  intercept) in
+  [`mr_rucker()`](https://mrcieu.github.io/TwoSampleMR/reference/mr_rucker.md)
+  being too small when the residual standard error was below 1
+  (under-dispersion). They are now the closed-form fixed effects
+  standard errors, the same as
+  [`mr_ivw_fe()`](https://mrcieu.github.io/TwoSampleMR/reference/mr_ivw_fe.md),
+  whatever the residual standard error. When model A or C is chosen, the
+  standard error, confidence interval and p-value of the Rucker selected
+  estimate change in the same way. Results are unchanged when the
+  residual standard error is 1 or more
+  ([\#630](https://github.com/MRCIEU/TwoSampleMR/issues/630), thanks
+  [@chenyangsu](https://github.com/chenyangsu) in
+  [\#702](https://github.com/MRCIEU/TwoSampleMR/issues/702))
+- Fixed the random effects standard errors (IVW, Egger slope and Egger
+  intercept) in
+  [`mr_rucker()`](https://mrcieu.github.io/TwoSampleMR/reference/mr_rucker.md)
+  being smaller than the fixed effects standard errors when the residual
+  standard error was below 1 (under-dispersion). The residual standard
+  error is now not allowed to go below 1, as in
+  [`mr_ivw()`](https://mrcieu.github.io/TwoSampleMR/reference/mr_ivw.md),
+  so under under-dispersion the random effects standard errors,
+  confidence intervals and p-values are the same as the fixed effects
+  ones. Results are unchanged when the residual standard error is 1 or
+  more ([\#630](https://github.com/MRCIEU/TwoSampleMR/issues/630))
+
 ## TwoSampleMR v0.7.14
 
 (Release date 2026-11-10)

@@ -7,7 +7,7 @@
 
     <a class="navbar-brand me-2" href="../index.html">TwoSampleMR</a>
 
-    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">0.7.14</small>
+    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">0.7.15</small>
 
 
     <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbar" aria-controls="navbar" aria-expanded="false" aria-label="Toggle navigation">
@@ -45,9 +45,14 @@
   <main id="main" class="col-md-9"><div class="page-header">
 
       <h1>Changelog</h1>
-      <small>Source: <a href="https://github.com/MRCIEU/TwoSampleMR/blob/v0.7.14/NEWS.md" class="external-link"><code>NEWS.md</code></a></small>
+      <small>Source: <a href="https://github.com/MRCIEU/TwoSampleMR/blob/master/NEWS.md" class="external-link"><code>NEWS.md</code></a></small>
     </div>
 
+    <div class="section level2">
+<h2 class="pkg-version" data-toc-text="0.7.15" id="twosamplemr-v0715">TwoSampleMR v0.7.15<a class="anchor" aria-label="anchor" href="#twosamplemr-v0715"></a></h2>
+<ul><li>Fixed the fixed effects standard errors (IVW, Egger slope and Egger intercept) in <code><a href="../reference/mr_rucker.html">mr_rucker()</a></code> being too small when the residual standard error was below 1 (under-dispersion). They are now the closed-form fixed effects standard errors, the same as <code><a href="../reference/mr_ivw_fe.html">mr_ivw_fe()</a></code>, whatever the residual standard error. When model A or C is chosen, the standard error, confidence interval and p-value of the Rucker selected estimate change in the same way. Results are unchanged when the residual standard error is 1 or more (<a href="https://github.com/MRCIEU/TwoSampleMR/issues/630" class="external-link">#630</a>, thanks <a href="https://github.com/chenyangsu" class="external-link">@chenyangsu</a> in <a href="https://github.com/MRCIEU/TwoSampleMR/issues/702" class="external-link">#702</a>)</li>
+<li>Fixed the random effects standard errors (IVW, Egger slope and Egger intercept) in <code><a href="../reference/mr_rucker.html">mr_rucker()</a></code> being smaller than the fixed effects standard errors when the residual standard error was below 1 (under-dispersion). The residual standard error is now not allowed to go below 1, as in <code><a href="../reference/mr_ivw.html">mr_ivw()</a></code>, so under under-dispersion the random effects standard errors, confidence intervals and p-values are the same as the fixed effects ones. Results are unchanged when the residual standard error is 1 or more (<a href="https://github.com/MRCIEU/TwoSampleMR/issues/630" class="external-link">#630</a>)</li>
+</ul></div>
     <div class="section level2">
 <h2 class="pkg-version" data-toc-text="0.7.14" id="twosamplemr-v0714">TwoSampleMR v0.7.14<a class="anchor" aria-label="anchor" href="#twosamplemr-v0714"></a></h2>
 <p>(Release date 2026-11-10)</p>
