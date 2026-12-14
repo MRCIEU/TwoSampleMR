@@ -1,7 +1,15 @@
 # TwoSampleMR v0.7.15
 
+(Release date 2026-12-14)
+
 * Fixed the fixed effects standard errors (IVW, Egger slope and Egger intercept) in `mr_rucker()` being too small when the residual standard error was below 1 (under-dispersion). They are now the closed-form fixed effects standard errors, the same as `mr_ivw_fe()`, whatever the residual standard error. When model A or C is chosen, the standard error, confidence interval and p-value of the Rucker selected estimate change in the same way. Results are unchanged when the residual standard error is 1 or more (#630, thanks @chenyangsu in #702)
 * Fixed the random effects standard errors (IVW, Egger slope and Egger intercept) in `mr_rucker()` being smaller than the fixed effects standard errors when the residual standard error was below 1 (under-dispersion). The residual standard error is now not allowed to go below 1, as in `mr_ivw()`, so under under-dispersion the random effects standard errors, confidence intervals and p-values are the same as the fixed effects ones. Results are unchanged when the residual standard error is 1 or more (#630)
+* `forest_plot()` now gives an informative error when there are no results to plot, for example when the outcomes are local data not in OpenGWAS and `ao_slc = TRUE`, instead of failing with "replacement has 1 row, data has 0". The documentation of the `ao_slc` argument of `forest_plot()` and `format_mr_results()` now explains that for local outcomes `ao_slc` should be set to `FALSE` and the `sample_size` and `subcategory` columns supplied in `mr_res` (thanks Zuolin Cheng, #313)
+* `harmonise_data()` now gives an informative error when `outcome_dat` is `NULL` or an empty data frame, for example when `extract_outcome_data()` found none of the requested SNPs in the outcome dataset, instead of reporting that the required columns are missing. The documentation of `extract_outcome_data()` now states that it returns `NULL` when no usable associations are found (thanks Zuolin Cheng, #356)
+* `mr_forest_plot()` and `mr_leaveoneout_plot()` now work when the same SNP label appears more than once, instead of failing with "factor level is duplicated". `mr_leaveoneout_plot()` also now orders the SNPs by their own estimates; previously they could be shown in the wrong order (thanks Zuolin Cheng, #241)
+* `mv_extract_exposures_local()` now gives an informative error naming the exposure IDs that are missing or unexpected after variant selection, instead of a bare `stopifnot()` failure (thanks Zuolin Cheng, #562)
+* The Exposure data vignette now states the default settings of `extract_instruments()`, and clarifies that the `gwas_catalog` data in MRInstruments is not LD clumped (thanks Zuolin Cheng, #296)
+* The Perform MR vignette has a new section on interpreting the sign of the MR estimate, including how it depends on the units and coding of each trait and how to look up the OpenGWAS study metadata with `ieugwasr::gwasinfo()` (thanks Zuolin Cheng, #373)
 
 # TwoSampleMR v0.7.14
 
