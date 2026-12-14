@@ -10,6 +10,7 @@
 * `mv_extract_exposures_local()` now gives an informative error naming the exposure IDs that are missing or unexpected after variant selection, instead of a bare `stopifnot()` failure (thanks Zuolin Cheng, #562)
 * The Exposure data vignette now states the default settings of `extract_instruments()`, and clarifies that the `gwas_catalog` data in MRInstruments is not LD clumped (thanks Zuolin Cheng, #296)
 * The Perform MR vignette has a new section on interpreting the sign of the MR estimate, including how it depends on the units and coding of each trait and how to look up the OpenGWAS study metadata with `ieugwasr::gwasinfo()` (thanks Zuolin Cheng, #373)
+* `mr_ivw_radial()` no longer passes on the warning from **RadialMR** 1.2.5 that the exact fixed effect confidence interval is empty, because it does not use that interval. Its results are unchanged.
 
 # TwoSampleMR v0.7.14
 

@@ -231,7 +231,16 @@ mr_ivw_radial <- function(b_exp, b_out, se_exp, se_out, parameters = default_par
     seBYG = se_out,
     RSID = seq_along(b_exp)
   )
-  out <- RadialMR::ivw_radial(d, alpha = 0.05, weights = 3)
+  # RadialMR >= 1.2.5 warns when the exact fixed effect confidence interval is
+  # empty. Only the estimate, SE and Q-statistic are used here, so muffle it.
+  out <- withCallingHandlers(
+    RadialMR::ivw_radial(d, alpha = 0.05, weights = 3),
+    warning = function(w) {
+      if (grepl("fixed effect exact confidence interval is empty", conditionMessage(w), fixed = TRUE)) {
+        invokeRestart("muffleWarning")
+      }
+    }
+  )
   b <- out$coef[1, 1]
   se <- out$coef[1, 2]
   pval <- 2 * stats::pnorm(abs(b / se), lower.tail = FALSE)
