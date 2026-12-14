@@ -2,6 +2,8 @@
 
 ## TwoSampleMR v0.7.15
 
+(Release date 2026-12-14)
+
 - Fixed the fixed effects standard errors (IVW, Egger slope and Egger
   intercept) in
   [`mr_rucker()`](https://mrcieu.github.io/TwoSampleMR/reference/mr_rucker.md)
@@ -27,6 +29,58 @@
   confidence intervals and p-values are the same as the fixed effects
   ones. Results are unchanged when the residual standard error is 1 or
   more ([\#630](https://github.com/MRCIEU/TwoSampleMR/issues/630))
+- [`forest_plot()`](https://mrcieu.github.io/TwoSampleMR/reference/forest_plot.md)
+  now gives an informative error when there are no results to plot, for
+  example when the outcomes are local data not in OpenGWAS and
+  `ao_slc = TRUE`, instead of failing with “replacement has 1 row, data
+  has 0”. The documentation of the `ao_slc` argument of
+  [`forest_plot()`](https://mrcieu.github.io/TwoSampleMR/reference/forest_plot.md)
+  and
+  [`format_mr_results()`](https://mrcieu.github.io/TwoSampleMR/reference/format_mr_results.md)
+  now explains that for local outcomes `ao_slc` should be set to `FALSE`
+  and the `sample_size` and `subcategory` columns supplied in `mr_res`
+  (thanks Zuolin Cheng,
+  [\#313](https://github.com/MRCIEU/TwoSampleMR/issues/313))
+- [`harmonise_data()`](https://mrcieu.github.io/TwoSampleMR/reference/harmonise_data.md)
+  now gives an informative error when `outcome_dat` is `NULL` or an
+  empty data frame, for example when
+  [`extract_outcome_data()`](https://mrcieu.github.io/TwoSampleMR/reference/extract_outcome_data.md)
+  found none of the requested SNPs in the outcome dataset, instead of
+  reporting that the required columns are missing. The documentation of
+  [`extract_outcome_data()`](https://mrcieu.github.io/TwoSampleMR/reference/extract_outcome_data.md)
+  now states that it returns `NULL` when no usable associations are
+  found (thanks Zuolin Cheng,
+  [\#356](https://github.com/MRCIEU/TwoSampleMR/issues/356))
+- [`mr_forest_plot()`](https://mrcieu.github.io/TwoSampleMR/reference/mr_forest_plot.md)
+  and
+  [`mr_leaveoneout_plot()`](https://mrcieu.github.io/TwoSampleMR/reference/mr_leaveoneout_plot.md)
+  now work when the same SNP label appears more than once, instead of
+  failing with “factor level is duplicated”.
+  [`mr_leaveoneout_plot()`](https://mrcieu.github.io/TwoSampleMR/reference/mr_leaveoneout_plot.md)
+  also now orders the SNPs by their own estimates; previously they could
+  be shown in the wrong order (thanks Zuolin Cheng,
+  [\#241](https://github.com/MRCIEU/TwoSampleMR/issues/241))
+- [`mv_extract_exposures_local()`](https://mrcieu.github.io/TwoSampleMR/reference/mv_extract_exposures_local.md)
+  now gives an informative error naming the exposure IDs that are
+  missing or unexpected after variant selection, instead of a bare
+  [`stopifnot()`](https://rdrr.io/r/base/stopifnot.html) failure (thanks
+  Zuolin Cheng,
+  [\#562](https://github.com/MRCIEU/TwoSampleMR/issues/562))
+- The Exposure data vignette now states the default settings of
+  [`extract_instruments()`](https://mrcieu.github.io/TwoSampleMR/reference/extract_instruments.md),
+  and clarifies that the `gwas_catalog` data in MRInstruments is not LD
+  clumped (thanks Zuolin Cheng,
+  [\#296](https://github.com/MRCIEU/TwoSampleMR/issues/296))
+- The Perform MR vignette has a new section on interpreting the sign of
+  the MR estimate, including how it depends on the units and coding of
+  each trait and how to look up the OpenGWAS study metadata with
+  [`ieugwasr::gwasinfo()`](https://mrcieu.github.io/ieugwasr/reference/gwasinfo.html)
+  (thanks Zuolin Cheng,
+  [\#373](https://github.com/MRCIEU/TwoSampleMR/issues/373))
+- [`mr_ivw_radial()`](https://mrcieu.github.io/TwoSampleMR/reference/mr_ivw_radial.md)
+  no longer passes on the warning from **RadialMR** 1.2.5 that the exact
+  fixed effect confidence interval is empty, because it does not use
+  that interval. Its results are unchanged.
 
 ## TwoSampleMR v0.7.14
 

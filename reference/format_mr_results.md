@@ -71,6 +71,6 @@ function to retrieve the study level characteristics for the outcome
 trait, including sample size and outcome category. This assumes the MR
 analysis was performed using outcome GWAS(s) contained in OpenGWAS.
 
-If `ao_slc` is set to `TRUE` then the user must supply their own study
+If `ao_slc` is set to `FALSE` then the user must supply their own study
 level characteristics. This is useful when the user has supplied their
 own outcome GWAS results (i.e. they are not in OpenGWAS).

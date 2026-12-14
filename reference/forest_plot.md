@@ -82,13 +82,10 @@ forest_plot(
 
 - ao_slc:
 
-  retrieve sample size and subcategory from
+  Retrieve sample size and subcategory from
   [`available_outcomes()`](https://mrcieu.github.io/TwoSampleMR/reference/available_outcomes.md).
-  If set to `FALSE` then `mr_res` must contain the following additional
-  columns: `sample_size` and `subcategory`. The default behaviour is to
-  use
-  [`available_outcomes()`](https://mrcieu.github.io/TwoSampleMR/reference/available_outcomes.md)
-  to retrieve sample size and subcategory.
+  For local outcomes, set this to `FALSE` and supply `sample_size` and
+  `subcategory` in `mr_res`.
 
 - priority:
 

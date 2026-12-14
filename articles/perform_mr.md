@@ -61,6 +61,39 @@ If there were multiple exposures against multiple outcomes in `dat`, the
 will perform each MR method for each combination of exposure-outcome
 traits.
 
+### Interpreting the sign of the estimate
+
+The `b` column expresses the estimated change in the outcome per unit
+increase in the exposure, on the scales used in the two GWASs. Under the
+assumptions of the MR method, a negative estimate indicates a decrease
+on the coded outcome scale as the coded exposure increases.
+
+For a binary outcome with GWAS effects on the log-odds scale, a negative
+estimate corresponds to lower odds of the category coded as the event.
+For example, if 1 means an event occurred and 0 means it did not, a
+negative estimate indicates lower odds of the event. If the study
+reverses those codes and reports log odds for its newly coded event, the
+estimate changes sign.
+
+Check the phenotype definitions, units, transformations and case/control
+coding in the original study or dataset documentation before
+interpreting `b`. For OpenGWAS data, retrieve the available study
+metadata with
+[`ieugwasr::gwasinfo()`](https://mrcieu.github.io/ieugwasr/reference/gwasinfo.html):
+
+``` r
+
+study_ids <- unique(c(res$id.exposure, res$id.outcome))
+study_info <- ieugwasr::gwasinfo(id = study_ids)
+study_info
+```
+
+Use any study citation provided in that record to locate the original
+phenotype definitions. Some OpenGWAS records lack coding information or
+a PubMed ID. The trait label alone cannot establish the coding. If the
+original source also leaves it unclear, report that uncertainty when
+describing the direction of the estimate.
+
 ## MR methods
 
 The list of available MR methods can be obtained:
@@ -332,7 +365,7 @@ p1[[1]]
 ![A scatter plot visualising the two-sample data points and the
 following fitted models; Inverse Variance Weighted, MR-Egger, Simple
 mode, Weighted median, and Weighted
-mode.](perform_mr_files/figure-html/unnamed-chunk-18-1.png)
+mode.](perform_mr_files/figure-html/unnamed-chunk-19-1.png)
 
 And to see how many plots there are:
 
@@ -357,7 +390,7 @@ p1[[1]]
 
 ![A scatter plot visualising the two-sample data points and the
 following fitted models; Inverse Variance Weighted and
-MR-Egger.](perform_mr_files/figure-html/unnamed-chunk-20-1.png)
+MR-Egger.](perform_mr_files/figure-html/unnamed-chunk-21-1.png)
 
 It is possible to save this plot using the
 [`ggsave()`](https://ggplot2.tidyverse.org/reference/ggsave.html)
@@ -393,7 +426,7 @@ p2[[1]]
 ![A forest plot showing the estimated causal effects using each SNP
 separately, and the Inverse Variance Weighted and MR-Egger estimates
 using all the
-SNPs.](perform_mr_files/figure-html/unnamed-chunk-23-1.png)
+SNPs.](perform_mr_files/figure-html/unnamed-chunk-24-1.png)
 
 Here, the plot shows the causal effect as estimated using each of the
 SNPs individually, and comparing against the causal effect as estimated
@@ -413,7 +446,7 @@ p2[[1]]
 ![An alternative forest plot showing the estimated causal effects using
 each SNP separately, and the Inverse Variance Weighted and Maximum
 Likelihood estimates using all the
-SNPs.](perform_mr_files/figure-html/unnamed-chunk-24-1.png)
+SNPs.](perform_mr_files/figure-html/unnamed-chunk-25-1.png)
 
 ### Forest plot with categories
 
@@ -462,7 +495,7 @@ p_radial[[1]]
 
 ![A forest plot showing the estimated causal effects for each SNP, with
 RadialMR outliers
-highlighted.](perform_mr_files/figure-html/unnamed-chunk-25-1.png)
+highlighted.](perform_mr_files/figure-html/unnamed-chunk-26-1.png)
 
 #### MR-PRESSO outlier example
 
@@ -505,7 +538,7 @@ p3[[1]]
 
 ![A leave one out plot showing the Inverse Variance Weighted estimate
 with each SNP
-omitted.](perform_mr_files/figure-html/unnamed-chunk-26-1.png)
+omitted.](perform_mr_files/figure-html/unnamed-chunk-27-1.png)
 
 We can also specify the method to use in the function call, e.g., to use
 MR-Egger regression in the leave-one-out analysis specify
@@ -529,7 +562,7 @@ p4[[1]]
 
 ![A funnel plot showing the causal effect for each SNP and the inverse
 variance weighted and MR-Egger estimates using all the
-SNPs.](perform_mr_files/figure-html/unnamed-chunk-27-1.png)
+SNPs.](perform_mr_files/figure-html/unnamed-chunk-28-1.png)
 
 ## 1-to-many forest plot
 
@@ -624,7 +657,7 @@ forest_plot_1_to_many(
 
 ![A forest plot showing the estimated causal effects for each risk
 factor on the
-outcome.](perform_mr_files/figure-html/unnamed-chunk-31-1.png)
+outcome.](perform_mr_files/figure-html/unnamed-chunk-32-1.png)
 
 It is also possible to add additional columns and column titles and to
 choose the size of the text in the columns:
@@ -662,7 +695,7 @@ forest_plot_1_to_many(
 
 ![A forest plot showing the estimated causal effects for each risk
 factor on the outcome including columns for the no. SNPs and
-p-value.](perform_mr_files/figure-html/unnamed-chunk-32-1.png)
+p-value.](perform_mr_files/figure-html/unnamed-chunk-33-1.png)
 
 In my own workflow I prefer to to keep the plot free of axis and column
 titles and to add them separately in a program like Powerpoint:
@@ -695,7 +728,7 @@ forest_plot_1_to_many(
 ![A forest plot showing the estimated causal effects for each risk
 factor on the outcome including columns for the no. SNPs and p-value
 without column
-headers.](perform_mr_files/figure-html/unnamed-chunk-33-1.png)
+headers.](perform_mr_files/figure-html/unnamed-chunk-34-1.png)
 
 #### Example 2. MR results for multiple MR methods grouped by multiple exposures
 
@@ -753,7 +786,7 @@ forest_plot_1_to_many(
 
 ![A forest plot showing the estimated causal effects for each method for
 each risk factor on the
-outcome.](perform_mr_files/figure-html/unnamed-chunk-35-1.png)
+outcome.](perform_mr_files/figure-html/unnamed-chunk-36-1.png)
 
 #### Example 3. Stratify results on a grouping variable
 
@@ -802,7 +835,7 @@ forest_plot_1_to_many(
 ```
 
 ![Forest plot split by a subcategory
-variable.](perform_mr_files/figure-html/unnamed-chunk-36-1.png)
+variable.](perform_mr_files/figure-html/unnamed-chunk-37-1.png)
 
 In the above example we made up an arbitrary grouping variable called
 “subcategory” with values “Group 1” and “Group 2”. Typically, however,

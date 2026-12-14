@@ -71,4 +71,5 @@ extract_outcome_data(
 
 ## Value
 
-Dataframe of summary statistics for all available outcomes
+Data frame of outcome summary statistics, or `NULL` if no usable
+associations are returned.

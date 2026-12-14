@@ -592,6 +592,12 @@ You can specify various parameters for this function:
 - `r2` = The maximum LD R-square allowed between returned SNPs
 - `kb` = The distance in which to search for LD R-square values
 
+With the default settings (`p1 = 5e-8`, `clump = 1`, `r2 = 0.001`,
+`kb = 10000` and `force_server = FALSE`),
+[`extract_instruments()`](https://mrcieu.github.io/TwoSampleMR/reference/extract_instruments.md)
+requests the pre-clumped hits from OpenGWAS. The clumping window is
+10,000 kb (10 Mb).
+
 By changing changing the `p1` parameter it is possible to obtain SNP
 effects for constructing polygenic risk scores.
 
@@ -637,8 +643,10 @@ str(bmi_exp_dat)
 The
 [`clump_data()`](https://mrcieu.github.io/TwoSampleMR/reference/clump_data.md)
 function takes any data frame that has been formatted to be an exposure
-data type of data frame. Note that for the instruments in the
-MRInstruments package the SNPs are already LD clumped.
+data type of data frame. The `gwas_catalog` table in MRInstruments is a
+curated set of published associations that TwoSampleMR does not
+pre-clump. Check LD among the SNPs selected from the catalogue and clump
+them when your MR method requires independent instruments.
 
 **Note:** The LD reference panel only includes SNPs (no INDELs). There
 are five super-populations from which LD can be calculated, by default
