@@ -9,7 +9,7 @@ relative to the same allele."></head><body>
 
     <a class="navbar-brand me-2" href="../index.html">TwoSampleMR</a>
 
-    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">0.7.15</small>
+    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">0.7.16</small>
 
 
     <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbar" aria-controls="navbar" aria-expanded="false" aria-label="Toggle navigation">
@@ -47,7 +47,7 @@ relative to the same allele."></head><body>
   <main id="main" class="col-md-9"><div class="page-header">
 
       <h1>Harmonise the alleles and effects between the exposure and outcome</h1>
-      <small class="dont-index">Source: <a href="https://github.com/MRCIEU/TwoSampleMR/blob/v0.7.15/R/harmonise.R" class="external-link"><code>R/harmonise.R</code></a></small>
+      <small class="dont-index">Source: <a href="https://github.com/MRCIEU/TwoSampleMR/blob/master/R/harmonise.R" class="external-link"><code>R/harmonise.R</code></a></small>
       <div class="d-none name"><code>harmonise_data.Rd</code></div>
     </div>
 
@@ -107,6 +107,9 @@ This means the inputs must be dataframes with the following columns:</p>
 If they are coded as D/I in one dataset it will try to convert them to sequences if the other dataset has adequate information.
 If coded as D/I in one dataset and as a variant with equal length INDEL alleles in the other, the variant is dropped.
 If one or both the datasets only has one allele (i.e. the effect allele) then harmonisation is naturally going to be more ambiguous and more variants will be dropped.</p>
+<p>The columns <code>remove</code>, <code>palindromic</code>, <code>ambiguous</code> and <code>action</code> are used internally. If <code>exposure_dat</code> or
+<code>outcome_dat</code> has a column with one of these names, it is renamed with a <code>.exposure</code> or <code>.outcome</code> suffix,
+with a warning.</p>
     </div>
 
   </main><aside class="col-md-3"><nav id="toc" aria-label="Table of contents"><h2>On this page</h2>

@@ -87,3 +87,8 @@ variant with equal length INDEL alleles in the other, the variant is
 dropped. If one or both the datasets only has one allele (i.e. the
 effect allele) then harmonisation is naturally going to be more
 ambiguous and more variants will be dropped.
+
+The columns `remove`, `palindromic`, `ambiguous` and `action` are used
+internally. If `exposure_dat` or `outcome_dat` has a column with one of
+these names, it is renamed with a `.exposure` or `.outcome` suffix, with
+a warning.

@@ -7,7 +7,7 @@
 
     <a class="navbar-brand me-2" href="../index.html">TwoSampleMR</a>
 
-    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">0.7.15</small>
+    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">0.7.16</small>
 
 
     <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbar" aria-controls="navbar" aria-expanded="false" aria-label="Toggle navigation">
@@ -45,9 +45,20 @@
   <main id="main" class="col-md-9"><div class="page-header">
 
       <h1>Changelog</h1>
-      <small>Source: <a href="https://github.com/MRCIEU/TwoSampleMR/blob/v0.7.15/NEWS.md" class="external-link"><code>NEWS.md</code></a></small>
+      <small>Source: <a href="https://github.com/MRCIEU/TwoSampleMR/blob/master/NEWS.md" class="external-link"><code>NEWS.md</code></a></small>
     </div>
 
+    <div class="section level2">
+<h2 class="pkg-version" data-toc-text="0.7.16" id="twosamplemr-v0716">TwoSampleMR v0.7.16<a class="anchor" aria-label="anchor" href="#twosamplemr-v0716"></a></h2>
+<p>(Release date 2026-12-21)</p>
+<ul><li>In <code><a href="../reference/mr_steiger.html">mr_steiger()</a></code>, and therefore <code><a href="../reference/directionality_test.html">directionality_test()</a></code>, the sums of r² for the exposure and the outcome are now over the same variants, those with an r for both traits. Previously a variant with an exposure p-value of 0 (so no r for the exposure) was left out of the exposure’s sum but still counted in the outcome’s, inflating <code>snp_r2.outcome</code> and affecting <code>steiger_pval</code>; and a variant with an outcome p-value of 0 made <code><a href="../reference/directionality_test.html">directionality_test()</a></code> stop with <code>missing value where TRUE/FALSE needed</code>. Results are unchanged for data without such variants (thanks <a href="https://github.com/camwolford" class="external-link">@camwolford</a>, <a href="https://github.com/MRCIEU/TwoSampleMR/issues/710" class="external-link">#710</a>).</li>
+<li>In <code><a href="../reference/mr_steiger.html">mr_steiger()</a></code>, and therefore <code><a href="../reference/directionality_test.html">directionality_test()</a></code>, a variant with no r and a missing p-value or sample size is now left out of the r² sums. Previously the r values calculated for the other variants were recycled into its slot (with the warning <code>number of items to replace is not a multiple of replacement length</code>), so some variants were counted twice and others against the wrong variant.</li>
+<li>In <code><a href="../reference/mr_steiger.html">mr_steiger()</a></code>, and therefore <code><a href="../reference/directionality_test.html">directionality_test()</a></code>, the sample sizes used for <code>steiger_pval</code> are now the mean over the variants in the r² sums. Previously the mean was over all variants, so a variant with a missing sample size made <code>steiger_pval</code> <code>NA</code>, and a variant left out of the sums (for example for a p-value of 0) still counted. <code><a href="../reference/mr_steiger.html">mr_steiger()</a></code> also now accepts a single sample size for all variants; previously every variant after the first got an <code>NA</code> sample size.</li>
+<li>
+<code><a href="../reference/harmonise_data.html">harmonise_data()</a></code> now renames a column named <code>remove</code>, <code>palindromic</code>, <code>ambiguous</code> or <code>action</code> in <code>exposure_dat</code> or <code>outcome_dat</code> to <code>&lt;name&gt;.exposure</code> or <code>&lt;name&gt;.outcome</code>, with a warning, because it uses these names internally. Previously such a column in one of the two tables meant that no variant was removed, including those with incompatible alleles, without any warning (or, for <code>action</code>, and for <code>palindromic</code> with <code>action = 3</code>, the function stopped with an error).</li>
+<li>
+<code><a href="../reference/harmonise_data.html">harmonise_data()</a></code> now reads an allele column of logical values as the alleles <code>"T"</code> and <code>"F"</code>, as <code><a href="../reference/format_data.html">format_data()</a></code> already did. <code><a href="https://rdrr.io/r/utils/read.table.html" class="external-link">read.csv()</a></code> reads a column in which every allele is T as logical, and <code><a href="../reference/harmonise_data.html">harmonise_data()</a></code> then compared the text <code>"TRUE"</code> and removed every variant.</li>
+</ul></div>
     <div class="section level2">
 <h2 class="pkg-version" data-toc-text="0.7.15" id="twosamplemr-v0715">TwoSampleMR v0.7.15<a class="anchor" aria-label="anchor" href="#twosamplemr-v0715"></a></h2>
 <p>(Release date 2026-12-14)</p>
