@@ -1,3 +1,14 @@
+# TwoSampleMR v0.7.16
+
+(Release date 2026-12-21)
+
+* In `mr_steiger()`, and therefore `directionality_test()`, the sums of r² for the exposure and the outcome are now over the same variants, those with an r for both traits. Previously a variant with an exposure p-value of 0 (so no r for the exposure) was left out of the exposure's sum but still counted in the outcome's, inflating `snp_r2.outcome` and affecting `steiger_pval`; and a variant with an outcome p-value of 0 made `directionality_test()` stop with `missing value where TRUE/FALSE needed`. Results are unchanged for data without such variants (thanks @camwolford, #710).
+* In `mr_steiger()`, and therefore `directionality_test()`, a variant with no r and a missing p-value or sample size is now left out of the r² sums. Previously the r values calculated for the other variants were recycled into its slot (with the warning `number of items to replace is not a multiple of replacement length`), so some variants were counted twice and others against the wrong variant.
+* In `mr_steiger()`, and therefore `directionality_test()`, the sample sizes used for `steiger_pval` are now the mean over the variants in the r² sums. Previously the mean was over all variants, so a variant with a missing sample size made `steiger_pval` `NA`, and a variant left out of the sums (for example for a p-value of 0) still counted. `mr_steiger()` also now accepts a single sample size for all variants; previously every variant after the first got an `NA` sample size.
+* `harmonise_data()` now renames a column named `remove`, `palindromic`, `ambiguous` or `action` in `exposure_dat` or `outcome_dat` to `<name>.exposure` or `<name>.outcome`, with a warning, because it uses these names internally. Previously such a column in one of the two tables meant that no variant was removed, including those with incompatible alleles, without any warning (or, for `action`, and for `palindromic` with `action = 3`, the function stopped with an error).
+* `harmonise_data()` now reads an allele column of logical values as the alleles `"T"` and `"F"`, as `format_data()` already did. `read.csv()` reads a column in which every allele is T as logical, and `harmonise_data()` then compared the text `"TRUE"` and removed every variant.
+
+
 # TwoSampleMR v0.7.15
 
 (Release date 2026-12-14)
