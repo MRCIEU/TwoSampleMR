@@ -11,9 +11,9 @@ mr_steiger(p_exp, p_out, n_exp, n_out, r_exp, r_out, r_xxo = 1, r_yyo = 1, ...)
 
 \item{p_out}{Vector of p-values of SNP-outcome}
 
-\item{n_exp}{Sample sizes for p_exp}
+\item{n_exp}{Sample sizes for p_exp, one per variant or a single value for all}
 
-\item{n_out}{Sample sizes for p_out}
+\item{n_out}{Sample sizes for p_out, one per variant or a single value for all}
 
 \item{r_exp}{Vector of absolute correlations for SNP-exposure}
 
