@@ -56,4 +56,8 @@ The function tries to harmonise INDELs. If they are coded as sequence strings th
 If they are coded as D/I in one dataset it will try to convert them to sequences if the other dataset has adequate information.
 If coded as D/I in one dataset and as a variant with equal length INDEL alleles in the other, the variant is dropped.
 If one or both the datasets only has one allele (i.e. the effect allele) then harmonisation is naturally going to be more ambiguous and more variants will be dropped.
+
+The columns \code{remove}, \code{palindromic}, \code{ambiguous} and \code{action} are used internally. If \code{exposure_dat} or
+\code{outcome_dat} has a column with one of these names, it is renamed with a \code{.exposure} or \code{.outcome} suffix,
+with a warning.
 }
