@@ -52,3 +52,29 @@ test_that("directionality_test() sums r2 over the same variants for both traits 
   b <- suppressWarnings(directionality_test(d_out0))
   expect_equal(b[, cols], expected)
 })
+
+test_that("directionality_test() leaves out a variant with no p-value instead of recycling r values", {
+  d <- data.frame(
+    SNP = c("rs1", "rs2", "rs3", "rs4"),
+    id.exposure = "exp",
+    exposure = "exp",
+    id.outcome = "out",
+    outcome = "out",
+    pval.exposure = c(1e-12, 1e-6, 2e-10, 5e-8),
+    pval.outcome = c(0.03, 1e-4, 0.2, 0.01),
+    samplesize.exposure = 30000,
+    samplesize.outcome = 50000
+  )
+  cols <- c("snp_r2.exposure", "snp_r2.outcome", "correct_causal_direction", "steiger_pval")
+  expected <- directionality_test(d[-2, ])[, cols]
+
+  d_exp_na <- d
+  d_exp_na$pval.exposure[2] <- NA
+  expect_no_warning(a <- directionality_test(d_exp_na))
+  expect_equal(a[, cols], expected)
+
+  d_out_na <- d
+  d_out_na$pval.outcome[2] <- NA
+  expect_no_warning(b <- directionality_test(d_out_na))
+  expect_equal(b[, cols], expected)
+})

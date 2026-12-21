@@ -113,11 +113,14 @@ mr_steiger <- function(p_exp, p_out, n_exp, n_out, r_exp, r_out, r_xxo = 1, r_yy
   ip_exp <- is.na(p_exp) | is.na(n_exp)
   ip_out <- is.na(p_out) | is.na(n_out)
 
-  if (any(ir_exp)) {
-    r_exp[ir_exp] <- get_r_from_pn(p_exp[ir_exp & !ip_exp], n_exp[ir_exp & !ip_exp])
+  # Fill in a missing r from p and n only where both are available; the rest stay NA.
+  fill_exp <- ir_exp & !ip_exp
+  fill_out <- ir_out & !ip_out
+  if (any(fill_exp)) {
+    r_exp[fill_exp] <- get_r_from_pn(p_exp[fill_exp], n_exp[fill_exp])
   }
-  if (any(ir_out)) {
-    r_out[ir_out] <- get_r_from_pn(p_out[ir_out & !ip_out], n_out[ir_out & !ip_out])
+  if (any(fill_out)) {
+    r_out[fill_out] <- get_r_from_pn(p_out[fill_out], n_out[fill_out])
   }
 
   # Sum over the same variants for both traits: those with an r for each.

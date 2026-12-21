@@ -3,6 +3,7 @@
 (Release date 2026-12-21)
 
 * In `mr_steiger()`, and therefore `directionality_test()`, the sums of r² for the exposure and the outcome are now over the same variants, those with an r for both traits. Previously a variant with an exposure p-value of 0 (so no r for the exposure) was left out of the exposure's sum but still counted in the outcome's, inflating `snp_r2.outcome` and affecting `steiger_pval`; and a variant with an outcome p-value of 0 made `directionality_test()` stop with `missing value where TRUE/FALSE needed`. Results are unchanged for data without such variants (thanks @camwolford, #710).
+* In `mr_steiger()`, and therefore `directionality_test()`, a variant with no r and a missing p-value or sample size is now left out of the r² sums. Previously the r values calculated for the other variants were recycled into its slot (with the warning `number of items to replace is not a multiple of replacement length`), so some variants were counted twice and others against the wrong variant.
 
 
 # TwoSampleMR v0.7.15
