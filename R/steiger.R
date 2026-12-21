@@ -120,8 +120,10 @@ mr_steiger <- function(p_exp, p_out, n_exp, n_out, r_exp, r_out, r_xxo = 1, r_yy
     r_out[ir_out] <- get_r_from_pn(p_out[ir_out & !ip_out], n_out[ir_out & !ip_out])
   }
 
-  r_exp <- sqrt(sum((r_exp[!is.na(r_exp) | is.na(r_out)])^2))
-  r_out <- sqrt(sum((r_out[!is.na(r_exp) | is.na(r_out)])^2))
+  # Sum over the same variants for both traits: those with an r for each.
+  keep <- !is.na(r_exp) & !is.na(r_out)
+  r_exp <- sqrt(sum(r_exp[keep]^2))
+  r_out <- sqrt(sum(r_out[keep]^2))
 
   stopifnot(r_xxo <= 1 & r_xxo >= 0)
   stopifnot(r_yyo <= 1 & r_yyo >= 0)
