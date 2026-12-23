@@ -124,3 +124,14 @@ test_that("make_dat() does not trigger the proxies message unless asked to", {
     class = "twosamplemr_deprecated_argument"
   )
 })
+
+test_that("convert_outcome_to_exposure() carries rsid, r2_pred and effective_n across as .exposure columns", {
+  local_fake_opengwasr()
+  out_dat <- extract_outcome_data(bmi_snps(), "ebi-a-GCST003116")
+  exp_dat <- convert_outcome_to_exposure(out_dat)
+  key <- match(exp_dat$SNP, out_dat$SNP)
+  expect_equal(exp_dat$rsid.exposure, out_dat$rsid.outcome[key])
+  expect_equal(exp_dat$r2_pred.exposure, out_dat$r2_pred.outcome[key])
+  expect_equal(exp_dat$effective_n.exposure, out_dat$effective_n.outcome[key])
+  expect_equal(sum(!is.na(exp_dat$r2_pred.exposure)), 4)
+})

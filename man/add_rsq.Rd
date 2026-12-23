@@ -16,5 +16,5 @@ data frame
 Can be applied to exposure_dat, outcome_dat or harmonised_data.
 Note that it will be beneficial in some circumstances to add the meta data to
 the data object using \code{\link[=add_metadata]{add_metadata()}} before running this function.
-Also adds effective sample size for case control data.
+Also adds \code{effective_samplesize.exposure} and \code{effective_samplesize.outcome}, the effective sample size (for case control data, from \code{\link[=effective_n]{effective_n()}}), which \code{\link[=steiger_filtering]{steiger_filtering()}} uses. These are not opengwasr's \verb{effective_n.*}, the Effective N of Imputed Associations, which is left alone.
 }

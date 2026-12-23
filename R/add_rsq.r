@@ -3,7 +3,7 @@
 #' Can be applied to exposure_dat, outcome_dat or harmonised_data.
 #' Note that it will be beneficial in some circumstances to add the meta data to
 #' the data object using [add_metadata()] before running this function.
-#' Also adds effective sample size for case control data.
+#' Also adds `effective_samplesize.exposure` and `effective_samplesize.outcome`, the effective sample size (for case control data, from [effective_n()]), which [steiger_filtering()] uses. These are not opengwasr's `effective_n.*`, the Effective N of Imputed Associations, which is left alone.
 #'
 #' @param dat exposure_dat, outcome_dat or harmonised_data
 #'
@@ -65,7 +65,7 @@ add_rsq_one <- function(dat, what = "exposure") {
           dat[[paste0("ncontrol.", what)]][ind1],
           dat[[paste0("prevalence.", what)]]
         ))^2
-        dat[[paste0("effective_n.", what)]][ind1] <- effective_n(
+        dat[[paste0("effective_samplesize.", what)]][ind1] <- effective_n(
           dat[[paste0("ncase.", what)]][ind1],
           dat[[paste0("ncontrol.", what)]][ind1]
         )
@@ -80,7 +80,7 @@ add_rsq_one <- function(dat, what = "exposure") {
         dat[[paste0("beta.", what)]]^2 *
         dat[[paste0("eaf.", what)]] *
         (1 - dat[[paste0("eaf.", what)]])
-      dat[[paste0("effective_n.", what)]] <- dat[[paste0("samplesize.", what)]]
+      dat[[paste0("effective_samplesize.", what)]] <- dat[[paste0("samplesize.", what)]]
     } else {
       ind1 <- !is.na(dat[[paste0("pval.", what)]]) & !is.na(dat[[paste0("samplesize.", what)]])
       dat[[paste0("rsq.", what)]] <- NA
@@ -90,7 +90,7 @@ add_rsq_one <- function(dat, what = "exposure") {
           dat[[paste0("se.", what)]][ind1],
           dat[[paste0("samplesize.", what)]][ind1]
         ))^2
-        dat[[paste0("effective_n.", what)]] <- dat[[paste0("samplesize.", what)]]
+        dat[[paste0("effective_samplesize.", what)]] <- dat[[paste0("samplesize.", what)]]
       } else {
         message("Try adding metadata with add_metadata()")
       }

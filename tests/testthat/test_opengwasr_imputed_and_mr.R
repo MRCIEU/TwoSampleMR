@@ -105,3 +105,23 @@ test_that("mr() on opengwasr data gives the per-SD estimate worked out by hand",
   expect_equal(ivw$b, 0.5359352949, tolerance = 1e-8)
   expect_equal(ivw$se, 0.08094567703, tolerance = 1e-8)
 })
+
+test_that("add_rsq() and steiger_filtering() leave opengwasr's effective_n alone and use effective_samplesize", {
+  d <- bmi_cad()
+  h <- suppressMessages(harmonise_data(d$exp, d$out))
+  h$units.exposure <- "SD"
+  h$units.outcome <- "log odds"
+  h$prevalence.outcome <- 0.1
+  imputed <- h$association_status.outcome == "imputed"
+  expect_true(any(imputed) && any(!imputed))
+  before <- h[, c("effective_n.exposure", "effective_n.outcome", "r2_pred.outcome")]
+  r <- suppressMessages(add_rsq(h))
+  expect_equal(r[, names(before)], before)
+  expect_true(all(c("effective_samplesize.exposure", "effective_samplesize.outcome") %in% names(r)))
+  expect_equal(r$effective_samplesize.exposure, r$samplesize.exposure)
+  expect_true(all(is.na(r$effective_n.outcome[!imputed])))
+  # Steiger uses the effective sample size, never opengwasr's Effective N (NA for Observed rows).
+  s <- suppressMessages(steiger_filtering(r))
+  expect_false(anyNA(s$steiger_pval[!is.na(s$rsq.exposure) & !is.na(s$rsq.outcome)]))
+  expect_equal(s[, names(before)], before)
+})
