@@ -77,8 +77,16 @@ Let's get the instruments for BMI from the UK Biobank study as an example:
 bmi_exp_dat <- extract_instruments(outcomes = "ukb-b-19953")
 ```
 
-```{r}
-head(bmi_exp_dat[, 1:12])
+```text
+# illustrative: the shape of the result, with CPRA `SNP`, and ALT as the effect allele
+  id.exposure                  chr.exposure pos.exposure effect_allele.exposure other_allele.exposure ...
+1 OGS-00009:ukb-b-19953        16           53772541     A                      G                     ...
+2 OGS-00009:ukb-b-19953        18           60161902     C                      T                     ...
+3 OGS-00009:ukb-b-19953        2            628504       A                      G                     ...
+  ...  SNP               rsid.exposure
+  ...  16:53772541:G:A   rs56094641
+  ...  18:60161902:T:C   rs6567160
+  ...  2:628504:G:A      rs6744646
 ```
 
 We now need to find a suitable GWAS for coronary artery disease. We can search the available studies:
