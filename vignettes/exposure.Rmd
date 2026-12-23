@@ -314,9 +314,20 @@ To extract instruments for a particular trait using a particular study, for exam
 bmi_exp_dat <- extract_instruments(outcomes = "ukb-b-19953")
 ```
 
-```{r, echo=FALSE, eval=TRUE}
-load(system.file("extdata", "vig_exposure.RData", package = "TwoSampleMR"))
-str(bmi_exp_dat[1:2, ])
+```text
+# illustrative: the shape of the result, with CPRA `SNP`, `rsid.exposure` and ALT effects
+'data.frame':	2 obs. of  25 variables:
+ $ id.exposure                : chr  "OGS-00009:ukb-b-19953" "OGS-00009:ukb-b-19953"
+ $ chr.exposure               : chr  "16" "18"
+ $ pos.exposure               : int  53772541 60161902
+ $ effect_allele.exposure     : chr  "A" "C"
+ $ other_allele.exposure      : chr  "G" "T"
+ $ SNP                        : chr  "16:53772541:G:A" "18:60161902:T:C"
+ $ rsid.exposure              : chr  "rs56094641" "rs6567160"
+ $ r2_pred.exposure           : num  NA NA
+ $ effective_n.exposure       : num  NA NA
+ $ association_status.exposure: chr  "observed" "observed"
+ $ ...
 ```
 
 This returns a set of LD clumped SNPs that are GWAS significant for BMI. Some things differ from earlier versions of TwoSampleMR:

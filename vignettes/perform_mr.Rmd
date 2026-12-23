@@ -47,6 +47,8 @@ save(ao, bmi_exp_dat, chd_out_dat, mv_exposure_dat, mv_outcome_dat, ld_mat, file
 load(system.file("extdata", "vig_perform_mr.RData", package = "TwoSampleMR"))
 ```
 
+> **Note on the stored data.** The data these vignettes load were saved before the move to CPRA, so their `SNP` column is shown as rsIDs and their effect allele as each study's own. A fresh call returns `SNP` as the CPRA (`chromosome:position:REF:ALT`), `rsid.exposure` or `rsid.outcome` as the rsID, and effects for ALT (see the CPRA description in `vignette("exposure")`). Everything else here is unchanged.
+
 ## Introduction
 
 Let's continue with the example of body mass index (BMI) on coronary artery disease (CAD). The effect of BMI is per SD of BMI, as OpenGWAS now gives the effects of continuous traits per SD:

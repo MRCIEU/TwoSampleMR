@@ -39,6 +39,8 @@ save(ao, bmi_exp_dat, chd_out_dat, file = file.path("inst", "extdata", "vig_harm
 load(system.file("extdata", "vig_harmonise.RData", package = "TwoSampleMR"))
 ```
 
+> **Note on the stored data.** The data these vignettes load were saved before the move to CPRA, so their `SNP` column is shown as rsIDs and their effect allele as each study's own. A fresh call returns `SNP` as the CPRA (`chromosome:position:REF:ALT`), `rsid.exposure` or `rsid.outcome` as the rsID, and effects for ALT (see the CPRA description in `vignette("exposure")`). Everything else here is unchanged.
+
 The exposure data and outcome data are now obtained, e.g.:
 
 ```{r, eval=FALSE}
