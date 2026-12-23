@@ -318,7 +318,7 @@ recode_indels_12 <- function(A1, B1, B2) {
 }
 
 
-harmonise_22 <- function(SNP, A1, A2, B1, B2, betaA, betaB, fA, fB, tolerance, action) {
+harmonise_22 <- function(SNP, A1, A2, B1, B2, betaA, betaB, fA, fB, tolerance, action, aligned = rep(FALSE, length(SNP))) {
   if (length(SNP) == 0) {
     return(data.frame())
   }
@@ -383,7 +383,8 @@ harmonise_22 <- function(SNP, A1, A2, B1, B2, betaA, betaB, fA, fB, tolerance, a
 
   # If action = 2 (flip alleles based on frequency) then flip and swap
   if (action == 2) {
-    status2 <- ((tempfA < 0.5 & tempfB > 0.5) | (tempfA > 0.5 & tempfB < 0.5)) & palindromic
+    # Rows already aligned (both from opengwasr, the same ALT on both sides) are not strand-inferred.
+    status2 <- ((tempfA < 0.5 & tempfB > 0.5) | (tempfA > 0.5 & tempfB < 0.5)) & palindromic & !aligned
     to_swap <- status2 & !remove
     betaB[to_swap] <- betaB[to_swap] * -1
     fB[to_swap] <- 1 - fB[to_swap]
@@ -636,6 +637,13 @@ harmonise <- function(dat, tolerance, action) {
   betaB <- dat$beta.outcome
   fA <- dat$eaf.exposure
   fB <- dat$eaf.outcome
+  # Data from opengwasr are ALT-signed on both sides: extraction sets `rsid.exposure` and `rsid.outcome`
+  # (NA where a variant has none), which no other source of data does, and `SNP` is then the CPRA. A row
+  # with the same effect allele on both sides is already aligned, so a palindrome's strand is not
+  # inferred from allele frequency, which would flip an effect that needs no flipping.
+  aligned <- all(c("rsid.exposure", "rsid.outcome") %in% names(dat)) &
+    grepl(cpra_pattern, toupper(dat$orig_SNP)) &
+    !is.na(A1) & !is.na(B1) & A1 == B1
   dat <- subset(
     dat,
     select = -c(
@@ -666,7 +674,8 @@ harmonise <- function(dat, tolerance, action) {
     fA[i22],
     fB[i22],
     tolerance,
-    action
+    action,
+    aligned[i22]
   )
   d21 <- harmonise_21(
     SNP[i21],

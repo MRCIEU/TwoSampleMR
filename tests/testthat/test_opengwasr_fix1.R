@@ -149,3 +149,42 @@ test_that("add_rsq() fills effective_samplesize on data that already have rsq, s
   expect_equal(again$rsq.exposure, saved$rsq.exposure)
   expect_no_error(suppressMessages(steiger_filtering(saved)))
 })
+
+# --- Round 2 -------------------------------------------------------------------------------------------
+
+# --- Palindromes on ALT-signed data ---------------------------------------------------------------------
+
+palindrome_dat <- function(src) {
+  snp <- "1:720121:T:A"
+  exposure <- convert_outcome_to_exposure(suppressMessages(extract_outcome_data(snp, "contract:a", src = src)))
+  outcome <- suppressMessages(extract_outcome_data(snp, "contract:b", src = src))
+  list(exposure = exposure, outcome = outcome)
+}
+
+test_that("default harmonisation leaves ALT-signed CPRA palindromes as they are, whatever their frequencies", {
+  skip_if_no_local()
+  src <- example_local()
+  d <- palindrome_dat(src)
+  # The reviewers' case: the same ALT on both sides, with frequencies either side of 0.5.
+  expect_equal(d$exposure$effect_allele.exposure, d$outcome$effect_allele.outcome)
+  expect_true((d$exposure$eaf.exposure - 0.5) * (d$outcome$eaf.outcome - 0.5) < 0)
+  h <- suppressMessages(harmonise_data(d$exposure, d$outcome))
+  expect_equal(h$beta.outcome, d$outcome$beta.outcome)
+  expect_equal(h$eaf.outcome, d$outcome$eaf.outcome)
+  expect_true(h$mr_keep)
+  wald <- suppressMessages(mr(h, method_list = "mr_wald_ratio"))
+  expect_equal(wald$b, d$outcome$beta.outcome / d$exposure$beta.exposure)
+  # action = 3 still drops palindromes when asked to.
+  h3 <- suppressMessages(harmonise_data(d$exposure, d$outcome, action = 3))
+  expect_false(h3$mr_keep)
+})
+
+test_that("user data without opengwasr's markers keeps the frequency-based handling of palindromes", {
+  skip_if_no_local()
+  src <- example_local()
+  d <- palindrome_dat(src)
+  d$exposure$rsid.exposure <- NULL
+  d$outcome$rsid.outcome <- NULL
+  h <- suppressMessages(harmonise_data(d$exposure, d$outcome))
+  expect_equal(h$beta.outcome, -d$outcome$beta.outcome)
+})
