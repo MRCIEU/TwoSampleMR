@@ -4,12 +4,10 @@
 \alias{format_d}
 \title{Format the table that opengwasr returns}
 \usage{
-format_d(d, snps = NULL)
+format_d(d)
 }
 \arguments{
 \item{d}{Data frame from \code{\link[opengwasr:og_associations]{opengwasr::og_associations()}}}
-
-\item{snps}{The SNPs that were asked for, so that a variant asked for by ALID keeps its ALID.}
 }
 \value{
 Data frame

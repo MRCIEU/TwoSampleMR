@@ -19,7 +19,7 @@ extract_outcome_data(
 )
 }
 \arguments{
-\item{snps}{Array of SNP rs IDs.}
+\item{snps}{Array of CPRAs or rsIDs.}
 
 \item{outcomes}{Array of IDs (see \code{id} column in output from \code{\link[=available_outcomes]{available_outcomes()}}).}
 
@@ -49,9 +49,13 @@ The data come from opengwasr (see \code{\link[opengwasr:og_associations]{opengwa
 }
 \details{
 \itemize{
-\item \code{snps} are rsIDs, or ALIDs (\verb{chromosome:position:effect allele:other allele}, on GRCh38; see
-\code{\link[opengwasr:og_alid]{opengwasr::og_alid()}}). \code{SNP} in the result is the rsID, or the ALID for a variant you asked
-for by ALID or that has no rsID.
+\item \code{snps} are CPRAs (\code{chromosome:position:REF:ALT}, on GRCh38) or rsIDs. \code{SNP} in the result is
+always the CPRA, which names exactly one variant, and \code{rsid.outcome} is the rsID (\code{NA} for a
+variant with none). An rsID can name several variants, and gives every one. \code{effect_allele.outcome}
+is ALT, \code{other_allele.outcome} is REF, and the effect and \code{eaf.outcome} are for ALT. To harmonise
+with an exposure, join by \code{SNP}, so the exposure needs CPRAs too, as \code{\link[=extract_instruments]{extract_instruments()}} gives.
+\item \code{r2_pred.outcome} and \code{effective_n.outcome} are the r2_pred Score and Effective N of an Imputed
+Association (\code{NA} for an Observed one), carried as they are: nothing is filtered or reweighted by them.
 \item LD proxies are no longer looked up. The Store Releases opengwasr reads are Reference-Completed:
 they hold an Imputed Association for most variants a study did not report. Those come back
 as the variant itself, and \code{association_status.outcome} says \code{"imputed"} for them (and

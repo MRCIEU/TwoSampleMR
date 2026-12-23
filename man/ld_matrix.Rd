@@ -10,22 +10,25 @@ ld_matrix(
   pop = NULL,
   bfile = NULL,
   plink_bin = NULL,
+  fill = NULL,
   fill_below_t_far = FALSE,
   src = twosamplemr_source()
 )
 }
 \arguments{
-\item{snps}{List of SNPs: rsIDs or ALIDs.}
+\item{snps}{List of SNPs: CPRAs or rsIDs.}
 
 \item{with_alleles}{Deprecated and ignored: the names carry the alleles.}
 
-\item{pop}{Ancestry (\code{"EUR"}, \code{"SAS"}, \code{"EAS"}, \code{"AFR"} or \code{"AMR"}) or LD Store id (see \code{opengwasr::og_ld_stores()}) of the LD Store on the OpenGWAS API to use. On an API Source this is \code{opengwasr::og_api(inherit = src, ld_store = pop)}, which keeps your Source's URL and key. On a Local Source it is refused (error class \code{twosamplemr_pop_local}): use \code{src = opengwasr::og_api()} for the API's LD Store, or a Local Source with a PLINK Reference, \code{opengwasr::og_local(gwas = , bfile = )}. The default, \code{NULL}, is the Source's own LD resource if it carries one (\code{opengwasr::og_api(ld_store = )}, \code{opengwasr::og_local(bfile = )}), else the European LD Store on the API Source (see Details). \code{"legacy"} is deprecated and means \code{"EUR"}. Ignored with \code{bfile}.}
+\item{pop}{Ancestry (\code{"EUR"}, \code{"SAS"}, \code{"EAS"}, \code{"AFR"} or \code{"AMR"}) or an LD resource of opengwasr's LD Resource Registry (an \verb{OGL-} id or a label, see \code{opengwasr::og_ld_stores()}) on the OpenGWAS API to use. On an API Source this is \code{opengwasr::og_api(inherit = src, ld = pop)}, which keeps your Source's URL and key. On a Local Source it is refused (error class \code{twosamplemr_pop_local}): use \code{src = opengwasr::og_api()} for the API's LD Store, or a Local Source with a PLINK Reference, \code{opengwasr::og_local(gwas = , bfile = )}. The default, \code{NULL}, is the Source's own LD resource if it carries one (\code{opengwasr::og_api(ld = )}, \code{opengwasr::og_local(bfile = )}), else the European LD Store on the API Source (see Details). \code{"legacy"} is deprecated and means \code{"EUR"}. Ignored with \code{bfile}.}
 
 \item{bfile}{Prefix of a PLINK fileset (\code{.bed}, \code{.bim}, \code{.fam}) to use instead of an LD Store. Default = \code{NULL}}
 
 \item{plink_bin}{If \code{NULL} and \code{bfile} is not \code{NULL} then will detect packaged plink binary for specific OS. Otherwise specify path to plink binary. Default = \code{NULL}}
 
-\item{fill_below_t_far}{Set pairs below the LD Store's Far Threshold to 0 (default \code{FALSE}).}
+\item{fill}{A number for every pair the LD resource does not hold, as \code{\link[opengwasr:og_ld_matrix]{opengwasr::og_ld_matrix()}}'s \code{fill}. The default, \code{NULL}, leaves them \code{NA}.}
+
+\item{fill_below_t_far}{Deprecated: opengwasr's \code{og_ld_matrix()} no longer has it. \code{TRUE} means \code{fill = 0}, which fills every pair the LD resource does not hold, not only those below the Far Threshold.}
 
 \item{src}{A Source from opengwasr: \code{\link[opengwasr:og_api]{opengwasr::og_api()}}, or a Local Source, \code{\link[opengwasr:og_local]{opengwasr::og_local()}}, which reads Store Releases you have downloaded. The default, \code{\link[opengwasr:og_api]{opengwasr::og_api()}} (named as TwoSampleMR's), is made only when it is needed.}
 }
@@ -39,8 +42,8 @@ computed by PLINK from your own reference with \code{bfile} (the Source
 \code{opengwasr::og_local(bfile = bfile, plink = plink_bin)}, which needs no API and no credentials).
 }
 \details{
-The matrix is named by ALID (\code{chromosome:position:allele:allele}, GRCh38) from an LD Store, and
-the sign of r refers to the first allele in each name. From a PLINK reference it is named
+The matrix is named by CPRA (\code{chromosome:position:REF:ALT}, GRCh38) from an LD Store, and
+the sign of r refers to ALT. From a PLINK reference it is named
 \verb{<rsid>_<allele1>_<allele2>} with the reference's alleles, as the old OpenGWAS client named a matrix made locally,
 and the sign of r refers to the first allele. Either way the names carry the alleles, so
 \code{with_alleles} has no effect.
@@ -48,14 +51,14 @@ and the sign of r refers to the first allele. Either way the names carry the all
 To check which variants an LD Store holds first, use \code{\link[opengwasr:og_ld_reflookup]{opengwasr::og_ld_reflookup()}}.
 
 On a Local Source (\code{\link[opengwasr:og_local]{opengwasr::og_local()}}) the matrix comes from the Source's own LD resource, the
-PLINK Reference it was given as \code{bfile} (named \verb{<rsid>_<allele1>_<allele2>}, the rsIDs of ALIDs
+PLINK Reference it was given as \code{bfile} (named \verb{<rsid>_<allele1>_<allele2>}, the rsIDs of CPRAs
 looked up in its Store Releases). A Local Source with no LD resource is refused by opengwasr (error
 class \code{opengwasr_ld_resource_required}). A \code{pop} is refused by TwoSampleMR (\code{twosamplemr_pop_local}),
 as it names an LD Store on the API.
 
 A variant the LD Store (or the reference) does not hold is left out of the matrix, with a warning
 (a message for a reference). An LD Store does not hold every pair: a pair it does not hold is \code{NA}
-(never 0), unless \code{fill_below_t_far = TRUE}, which sets to 0 the pairs it holds only as being
-below its Far Threshold (see \code{\link[opengwasr:og_ld_matrix]{opengwasr::og_ld_matrix()}}). Pairs further apart than its far window,
-or on different chromosomes, remain \code{NA}.
+(never 0), unless \code{fill} is given: a number for every pair the LD resource does not hold, such as
+\code{fill = 0} (see \code{\link[opengwasr:og_ld_matrix]{opengwasr::og_ld_matrix()}}). Pairs further apart than its far window, or on different
+chromosomes, are among those.
 }

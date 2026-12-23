@@ -61,4 +61,10 @@ If \code{outcome_dat} has an \code{association_status.outcome} column, as data f
 do, the column is kept, and for each exposure and outcome a message gives how many of the outcome
 Associations used for MR were Imputed (by Reference Completion) rather than observed in the study.
 \code{\link[=mr]{mr()}} reports the same count as \code{nsnp_imputed}.
+
+Data from opengwasr join by \code{SNP}, which is the CPRA (\code{chromosome:position:REF:ALT}) on both sides,
+with effects for ALT, so \code{effect_allele} is ALT and \code{other_allele} is REF. \code{rsid.exposure} and
+\code{rsid.outcome}, and \code{r2_pred} and \code{effective_n} of Imputed Associations (\code{NA} for Observed ones), are
+kept as columns, with each suffix. Harmonisation filters and reweights nothing by \code{r2_pred}: filter
+on \code{r2_pred.outcome} yourself if you want to.
 }
