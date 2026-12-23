@@ -39,6 +39,8 @@ save(ao, bmi_exp_dat, chd_out_dat, file = file.path("inst", "extdata", "vig_harm
 load(system.file("extdata", "vig_harmonise.RData", package = "TwoSampleMR"))
 ```
 
+> **Note on the stored data.** The data these vignettes load were saved before the move to CPRA, so their `SNP` column is shown as rsIDs and their effect allele as each study's own. A fresh call returns `SNP` as the CPRA (`chromosome:position:REF:ALT`), `rsid.exposure` or `rsid.outcome` as the rsID, and effects for ALT (see the CPRA description in `vignette("exposure")`). Everything else here is unchanged.
+
 The exposure data and outcome data are now obtained, e.g.:
 
 ```{r, eval=FALSE}
@@ -151,7 +153,7 @@ There are three options to harmonising the data.
 2. Try to infer the forward strand alleles using allele frequency information
 3. Correct the strand for non-palindromic SNPs, but drop all palindromic SNPs
 
-By default, the `harmonise_data` function uses option 2, but this can be modified using the `action` argument, e.g. `harmonise_data(exposure_dat, outcome_dat, action = 3)`.
+By default (`action = NULL`, "auto"), the `harmonise_data` function uses option 1 for rows that come from opengwasr on both sides (their variants are CPRAs on GRCh38's forward strand and their effects are all for ALT, so they are already aligned) and option 2 for any other row, and says how many rows needed frequency-based inference. This can be modified using the `action` argument, e.g. `harmonise_data(exposure_dat, outcome_dat, action = 3)`.
 
 ## Drop duplicate exposure-outcome summary sets
 

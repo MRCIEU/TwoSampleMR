@@ -1,6 +1,5 @@
 bmi_snps <- function() {
-  e <- fixture("tophits-bmi")
-  ifelse(is.na(e$rsid), e$alid, e$rsid)
+  fixture("tophits-bmi")$cpra
 }
 
 test_that("extract_outcome_data() returns outcome data in TwoSampleMR's format", {
@@ -20,6 +19,9 @@ test_that("extract_outcome_data() returns outcome data in TwoSampleMR's format",
       "eaf.outcome",
       "effect_allele.outcome",
       "other_allele.outcome",
+      "rsid.outcome",
+      "r2_pred.outcome",
+      "effective_n.outcome",
       "outcome",
       "id.outcome",
       "mr_keep.outcome",
@@ -33,8 +35,9 @@ test_that("extract_outcome_data() returns outcome data in TwoSampleMR's format",
   expect_equal(unique(out_dat$samplesize.outcome), 187599)
   expect_equal(unique(out_dat$ncase.outcome), 61289)
   expect_equal(unique(out_dat$ncontrol.outcome), 126310)
-  expect_true("rs539515" %in% out_dat$SNP)
+  expect_true("1:177919890:C:A" %in% out_dat$SNP)
   expect_true("2:25087361:G:GTA" %in% out_dat$SNP)
+  expect_true("rs539515" %in% out_dat$rsid.outcome)
   expect_true(all(out_dat$mr_keep.outcome))
 })
 
@@ -44,6 +47,20 @@ test_that("extract_outcome_data() labels the effect scale and which Associations
   expect_equal(unique(out_dat$effect_scale.outcome), "log_or")
   expect_equal(sum(out_dat$association_status.outcome == "imputed"), 4)
   expect_equal(sum(out_dat$association_status.outcome == "observed"), 13)
+})
+
+test_that("extract_outcome_data() answers an rsID with the CPRA, ALT-signed, and carries r2_pred and effective_n", {
+  local_fake_opengwasr()
+  out_dat <- extract_outcome_data(c("rs539515", "rs6265"), "ebi-a-GCST003116")
+  expect_equal(out_dat$SNP, c("1:177919890:C:A", "11:27658369:T:C"))
+  expect_equal(out_dat$rsid.outcome, c("rs539515", "rs6265"))
+  expect_equal(out_dat$effect_allele.outcome, c("A", "C"))
+  expect_equal(out_dat$other_allele.outcome, c("C", "T"))
+  all_dat <- extract_outcome_data(bmi_snps(), "ebi-a-GCST003116")
+  imputed <- all_dat$association_status.outcome == "imputed"
+  expect_equal(all_dat$r2_pred.outcome[imputed], rep(0.8, 4))
+  expect_equal(all_dat$effective_n.outcome[imputed], rep(187599 * 0.8, 4))
+  expect_true(all(is.na(all_dat$r2_pred.outcome[!imputed])))
 })
 
 test_that("extract_outcome_data() asks for each SNP once, in the Analyses it names", {
@@ -106,4 +123,15 @@ test_that("make_dat() does not trigger the proxies message unless asked to", {
     suppressMessages(make_dat("ukb-b-19953", "ebi-a-GCST003116")),
     class = "twosamplemr_deprecated_argument"
   )
+})
+
+test_that("convert_outcome_to_exposure() carries rsid, r2_pred and effective_n across as .exposure columns", {
+  local_fake_opengwasr()
+  out_dat <- extract_outcome_data(bmi_snps(), "ebi-a-GCST003116")
+  exp_dat <- convert_outcome_to_exposure(out_dat)
+  key <- match(exp_dat$SNP, out_dat$SNP)
+  expect_equal(exp_dat$rsid.exposure, out_dat$rsid.outcome[key])
+  expect_equal(exp_dat$r2_pred.exposure, out_dat$r2_pred.outcome[key])
+  expect_equal(exp_dat$effective_n.exposure, out_dat$effective_n.outcome[key])
+  expect_equal(sum(!is.na(exp_dat$r2_pred.exposure)), 4)
 })

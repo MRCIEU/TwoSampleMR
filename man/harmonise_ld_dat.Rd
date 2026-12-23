@@ -9,9 +9,9 @@ harmonise_ld_dat(x, ld, src = twosamplemr_source())
 \arguments{
 \item{x}{Exposure dataset or harmonised dataset}
 
-\item{ld}{Output from \code{\link[=ld_matrix]{ld_matrix()}}. A matrix named by ALID is renamed \verb{<SNP>_<allele1>_<allele2>}, with \code{SNP} as in \code{x}.}
+\item{ld}{Output from \code{\link[=ld_matrix]{ld_matrix()}}. A matrix named by CPRA is renamed \verb{<SNP>_<allele1>_<allele2>}, with \code{SNP} as in \code{x}.}
 
-\item{src}{A Source from opengwasr, used only to find the ALIDs of rsIDs in \code{x} that have no position.}
+\item{src}{A Source from opengwasr, used only to find the CPRAs of rsIDs and positions in \code{x} that are not CPRAs.}
 }
 \value{
 List of exposure dataset and harmonised LD matrix

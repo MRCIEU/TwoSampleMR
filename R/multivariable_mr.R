@@ -13,14 +13,14 @@
 #' in [extract_instruments()]: with a PLINK Reference, `clump_r2` and `clump_kb` must be set.
 #'
 #' @param id_exposure Array of IDs (e.g. `c("ukb-b-19953", "ebi-a-GCST003116")`)
-#' @param clump_r2 Clumping r2 cutoff, for each Analysis's instruments and for the final [clump_data()]. The default, `NULL`, is the LD Store's own threshold.
-#' @param clump_kb Clumping window in kb, as `clump_r2`. The default, `NULL`, is the LD Store's own window.
+#' @param clump_r2 Clumping r2 cutoff, for each Analysis's instruments and for the final [clump_data()]. The default, `NULL`, is the LD resource's own threshold, so opengwasr's default applies.
+#' @param clump_kb Clumping window in kb, as `clump_r2`. The default, `NULL`, is the LD resource's own window, so opengwasr's default applies.
 #' @param harmonise_strictness See the `action` option of [harmonise_data()]. The default is `2`.
 #' @param opengwas_jwt Deprecated and ignored. Credentials come from `src`: [opengwasr::og_api()] reads `OPENGWAS_JWT`.
 #' @param find_proxies Deprecated and ignored: Imputed Associations replace proxies (see [extract_outcome_data()]).
 #' @param force_server Deprecated and ignored. Clumping uses the Source's LD resource, or on a plain [opengwasr::og_api()] the LD Store matching each Analysis's Assigned Ancestry.
 #' @param pval_threshold Instrument detection p-value threshold. Default = `5e-8`
-#' @param pop Ancestry (`"EUR"`, `"SAS"`, `"EAS"`, `"AFR"`, `"AMR"`) or LD Store id on the OpenGWAS API to clump in. On an API Source this is `opengwasr::og_api(inherit = src, ld_store = pop)`, keeping your Source's URL and key; on a Local Source it is refused (`twosamplemr_pop_local`), so use `src = opengwasr::og_api()` or a Local Source with a PLINK Reference. The default, `NULL`, is the Source's own LD resource if it carries one (`opengwasr::og_api(ld_store = )`, `opengwasr::og_local(bfile = )`), else matches each Analysis's Assigned Ancestry (the Analyses must agree, and data that are not from OpenGWAS need `pop` or `bfile`)
+#' @param pop Ancestry (`"EUR"`, `"SAS"`, `"EAS"`, `"AFR"`, `"AMR"`) or an LD resource of opengwasr's LD Resource Registry (an `OGL-` id or a label) on the OpenGWAS API to clump in. On an API Source this is `opengwasr::og_api(inherit = src, ld = pop)`, keeping your Source's URL and key; on a Local Source it is refused (`twosamplemr_pop_local`), so use `src = opengwasr::og_api()` or a Local Source with a PLINK Reference. The default, `NULL`, is the Source's own LD resource if it carries one (`opengwasr::og_api(ld = )`, `opengwasr::og_local(bfile = )`), else matches each Analysis's Assigned Ancestry (the Analyses must agree, and data that are not from OpenGWAS need `pop` or `bfile`)
 #' @param plink_bin If `NULL` and `bfile` is not `NULL` then will detect packaged plink binary for specific OS. Otherwise specify path to plink binary. Default = `NULL`
 #' @param bfile Prefix of a PLINK fileset to use for the final clumping across exposures, in place of the Source's LD resource (the instruments of each Analysis are clumped with the Source's LD resource, or on a plain [opengwasr::og_api()] in the LD Store matching its Assigned Ancestry). Default = `NULL`
 #' @param src A Source from opengwasr: [opengwasr::og_api()], or a Local Source, [opengwasr::og_local()], which reads Store Releases you have downloaded. The default, [opengwasr::og_api()] (named as TwoSampleMR's), is made only when it is needed.
@@ -101,35 +101,38 @@ mv_extract_exposures <- function(
   d <- subset(d, SNP %in% keepsnps)
 
   # Reshape exposures
-  dh1 <- subset(
-    d,
-    id.outcome == id.outcome[1],
-    select = c(
-      SNP,
-      exposure,
-      id.exposure,
-      effect_allele.exposure,
-      other_allele.exposure,
-      eaf.exposure,
-      beta.exposure,
-      se.exposure,
-      pval.exposure
+  # What opengwasr carries (rsID, r2_pred Score, Effective N) goes along, where the data have it.
+  carried <- c("rsid", "r2_pred", "effective_n")
+  dh1 <- d[
+    d$id.outcome == d$id.outcome[1],
+    c(
+      "SNP",
+      "exposure",
+      "id.exposure",
+      "effect_allele.exposure",
+      "other_allele.exposure",
+      "eaf.exposure",
+      "beta.exposure",
+      "se.exposure",
+      "pval.exposure",
+      intersect(paste0(carried, ".exposure"), names(d))
     )
-  )
-  dh2 <- subset(
-    d,
-    select = c(
-      SNP,
-      outcome,
-      id.outcome,
-      effect_allele.outcome,
-      other_allele.outcome,
-      eaf.outcome,
-      beta.outcome,
-      se.outcome,
-      pval.outcome
+  ]
+  dh2 <- d[
+    ,
+    c(
+      "SNP",
+      "outcome",
+      "id.outcome",
+      "effect_allele.outcome",
+      "other_allele.outcome",
+      "eaf.outcome",
+      "beta.outcome",
+      "se.outcome",
+      "pval.outcome",
+      intersect(paste0(carried, ".outcome"), names(d))
     )
-  )
+  ]
   names(dh2) <- gsub("outcome", "exposure", names(dh2))
   dh <- rbind(dh1, dh2)
   return(dh)
@@ -165,7 +168,7 @@ mv_extract_exposures <- function(
 #' @param bfile Prefix of a PLINK fileset to clump with, in place of an LD Store, matching variants by rsID. Default = `NULL`
 #' @param clump_r2 Clumping r2 cutoff. The default, `NULL`, is the LD Store's own (or `0.001` with `bfile`).
 #' @param clump_kb Clumping window in kb. The default, `NULL`, is the LD Store's own (or `10000` with `bfile`).
-#' @param pop Ancestry (`"EUR"`, `"SAS"`, `"EAS"`, `"AFR"`, `"AMR"`) or LD Store id on the OpenGWAS API to clump in. On an API Source this is `opengwasr::og_api(inherit = src, ld_store = pop)`, keeping your Source's URL and key; on a Local Source it is refused (`twosamplemr_pop_local`), so use `src = opengwasr::og_api()` or a Local Source with a PLINK Reference. The default, `NULL`, is the Source's own LD resource if it carries one (`opengwasr::og_api(ld_store = )`, `opengwasr::og_local(bfile = )`), else matches each Analysis's Assigned Ancestry (the Analyses must agree, and data that are not from OpenGWAS need `pop` or `bfile`)
+#' @param pop Ancestry (`"EUR"`, `"SAS"`, `"EAS"`, `"AFR"`, `"AMR"`) or an LD resource of opengwasr's LD Resource Registry (an `OGL-` id or a label) on the OpenGWAS API to clump in. On an API Source this is `opengwasr::og_api(inherit = src, ld = pop)`, keeping your Source's URL and key; on a Local Source it is refused (`twosamplemr_pop_local`), so use `src = opengwasr::og_api()` or a Local Source with a PLINK Reference. The default, `NULL`, is the Source's own LD resource if it carries one (`opengwasr::og_api(ld = )`, `opengwasr::og_local(bfile = )`), else matches each Analysis's Assigned Ancestry (the Analyses must agree, and data that are not from OpenGWAS need `pop` or `bfile`)
 #' @param src A Source from opengwasr, used to find the LD Store of Analyses; own data need `pop` or `bfile`. A Local Source, [opengwasr::og_local()], clumps with its own LD resource instead (see [clump_data()]). The default, [opengwasr::og_api()], is made only when it is needed.
 #' @param harmonise_strictness See action argument in [harmonise_data()]. Default=`2`
 #'
@@ -369,35 +372,38 @@ mv_extract_exposures_local <- function(
   d <- subset(d, SNP %in% keepsnps)
 
   # Reshape exposures
-  dh1 <- subset(
-    d,
-    id.outcome == id.outcome[1],
-    select = c(
-      SNP,
-      exposure,
-      id.exposure,
-      effect_allele.exposure,
-      other_allele.exposure,
-      eaf.exposure,
-      beta.exposure,
-      se.exposure,
-      pval.exposure
+  # What opengwasr carries (rsID, r2_pred Score, Effective N) goes along, where the data have it.
+  carried <- c("rsid", "r2_pred", "effective_n")
+  dh1 <- d[
+    d$id.outcome == d$id.outcome[1],
+    c(
+      "SNP",
+      "exposure",
+      "id.exposure",
+      "effect_allele.exposure",
+      "other_allele.exposure",
+      "eaf.exposure",
+      "beta.exposure",
+      "se.exposure",
+      "pval.exposure",
+      intersect(paste0(carried, ".exposure"), names(d))
     )
-  )
-  dh2 <- subset(
-    d,
-    select = c(
-      SNP,
-      outcome,
-      id.outcome,
-      effect_allele.outcome,
-      other_allele.outcome,
-      eaf.outcome,
-      beta.outcome,
-      se.outcome,
-      pval.outcome
+  ]
+  dh2 <- d[
+    ,
+    c(
+      "SNP",
+      "outcome",
+      "id.outcome",
+      "effect_allele.outcome",
+      "other_allele.outcome",
+      "eaf.outcome",
+      "beta.outcome",
+      "se.outcome",
+      "pval.outcome",
+      intersect(paste0(carried, ".outcome"), names(d))
     )
-  )
+  ]
   names(dh2) <- gsub("outcome", "exposure", names(dh2))
   dh <- rbind(dh1, dh2)
   return(dh)

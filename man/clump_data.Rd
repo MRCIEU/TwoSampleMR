@@ -16,15 +16,15 @@ clump_data(
 )
 }
 \arguments{
-\item{dat}{Output from \code{\link[=format_data]{format_data()}}. Must have a SNP name column (\code{SNP}), which is an rsID or an ALID. If \code{id.exposure} or \code{pval.exposure} not present they will be generated.}
+\item{dat}{Output from \code{\link[=format_data]{format_data()}}. Must have a SNP name column (\code{SNP}), which is a CPRA or an rsID. A column \code{rsid.exposure}, if there is one, is the rsID that a PLINK reference (\code{bfile}) matches on. If \code{id.exposure} or \code{pval.exposure} not present they will be generated.}
 
-\item{clump_kb}{Clumping window in kb. The default, \code{NULL}, is the LD Store's own (10,000).}
+\item{clump_kb}{Clumping window in kb. The default, \code{NULL}, is the LD resource's own: 8,000 kb or its far reach, whichever is less.}
 
-\item{clump_r2}{Clumping r2 cutoff. The default, \code{NULL}, is the LD Store's own.}
+\item{clump_r2}{Clumping r2 cutoff. The default, \code{NULL}, is the LD resource's own: each chromosome's Far Threshold.}
 
 \item{clump_p1}{Clumping sig level for index SNPs, default is \code{1}: variants with a larger p-value are left out.}
 
-\item{pop}{Ancestry (\code{"EUR"}, \code{"SAS"}, \code{"EAS"}, \code{"AFR"} or \code{"AMR"}) or LD Store id (see \code{opengwasr::og_ld_stores()}) of the LD Store on the OpenGWAS API to use. On an API Source this is \code{opengwasr::og_api(inherit = src, ld_store = pop)}, which keeps your Source's URL and key. On a Local Source it is refused (error class \code{twosamplemr_pop_local}): use \code{src = opengwasr::og_api()} for the API's LD Store, or a Local Source with a PLINK Reference, \code{opengwasr::og_local(gwas = , bfile = )}. The default, \code{NULL}, is the Source's own LD resource if it carries one (\code{opengwasr::og_api(ld_store = )}, \code{opengwasr::og_local(bfile = )}), else matches the Assigned Ancestry of the Analyses in \code{dat}. \code{"legacy"} is deprecated and means \code{"EUR"}.}
+\item{pop}{Ancestry (\code{"EUR"}, \code{"SAS"}, \code{"EAS"}, \code{"AFR"} or \code{"AMR"}) or an LD resource of opengwasr's LD Resource Registry (an \verb{OGL-} id or a label, see \code{opengwasr::og_ld_stores()}) on the OpenGWAS API to use. On an API Source this is \code{opengwasr::og_api(inherit = src, ld = pop)}, which keeps your Source's URL and key. On a Local Source it is refused (error class \code{twosamplemr_pop_local}): use \code{src = opengwasr::og_api()} for the API's LD Store, or a Local Source with a PLINK Reference, \code{opengwasr::og_local(gwas = , bfile = )}. The default, \code{NULL}, is the Source's own LD resource if it carries one (\code{opengwasr::og_api(ld = )}, \code{opengwasr::og_local(bfile = )}), else matches the Assigned Ancestry of the Analyses in \code{dat}. \code{"legacy"} is deprecated and means \code{"EUR"}.}
 
 \item{bfile}{Prefix of a PLINK fileset (\code{.bed}, \code{.bim}, \code{.fam}) to clump with locally instead of an LD Store. Default = \code{NULL}}
 
@@ -42,16 +42,18 @@ is done by \code{\link[opengwasr:og_clump]{opengwasr::og_clump()}}.
 }
 \details{
 By default the LD Store that matches the Assigned Ancestry of the Analyses in \code{dat} (its
-\code{id.exposure}) is used, and \code{clump_r2} and \code{clump_kb} are the LD Store's own thresholds (r2 about
-0.03 within 10,000 kb). They are sent only when you set them: LD Stores refuse r2 = 0.001
-within 10,000 kb, so scripts that pass those old defaults now get opengwasr's refusal. If the Analyses
+\code{id.exposure}) is used, and \code{clump_r2} and \code{clump_kb} are the LD Store's own thresholds (each
+chromosome's Far Threshold, within 8,000 kb or the LD resource's far reach). They are sent only when you set them: an LD resource
+refuses what it cannot answer exactly, such as r2 = 0.001 within 10,000 kb, so scripts that pass those old defaults now get
+opengwasr's refusal, which is passed on as it is (TwoSampleMR checks no limits). If the Analyses
 differ in ancestry, or one is Unassigned, opengwasr refuses unless you choose the LD with \code{pop}.
 Data that do not come from OpenGWAS (whose \code{id.exposure} names no Analysis) have no Assigned Ancestry, so they are refused (error class \code{twosamplemr_ld_needs_pop}) unless you give \code{pop} or \code{bfile}, or the Source carries an LD resource of its own: add \code{pop = "EUR"} to an old script.
 
-Variants are ranked by their p-value (as a |z| score). Each variant is given an ALID
-(\code{chromosome:position:allele:allele}, GRCh38, see \code{\link[opengwasr:og_alid]{opengwasr::og_alid()}}): its \code{SNP}, if that is
-one; else made from the \code{chr.exposure} and \code{pos.exposure} columns (GRCh38 positions) and the
-alleles; else looked up from its rsID (see \code{\link[opengwasr:og_variants_rsid]{opengwasr::og_variants_rsid()}}). Variants with no ALID,
+Variants are ranked by their p-value (as a |z| score). Each variant is given a CPRA
+(\code{chromosome:position:REF:ALT}, GRCh38): its \code{SNP}, if that is
+one; else looked up in the Source's variant tables from its rsID (see \code{\link[opengwasr:og_variants_rsid]{opengwasr::og_variants_rsid()}}) or
+from its \code{chr.exposure} and \code{pos.exposure} columns (GRCh38 positions; see \code{\link[opengwasr:og_variants_chrpos]{opengwasr::og_variants_chrpos()}}),
+keeping the variant whose alleles are the row's. A CPRA is never made from alleles alone: it needs REF. Variants with no CPRA,
 or that the LD Store does not hold, cannot be clumped and are left out of the result
 (opengwasr warns about the latter).
 

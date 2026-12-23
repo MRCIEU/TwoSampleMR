@@ -314,23 +314,34 @@ To extract instruments for a particular trait using a particular study, for exam
 bmi_exp_dat <- extract_instruments(outcomes = "ukb-b-19953")
 ```
 
-```{r, echo=FALSE, eval=TRUE}
-load(system.file("extdata", "vig_exposure.RData", package = "TwoSampleMR"))
-str(bmi_exp_dat[1:2, ])
+```text
+# illustrative: the shape of the result, with CPRA `SNP`, `rsid.exposure` and ALT effects
+'data.frame':	2 obs. of  25 variables:
+ $ id.exposure                : chr  "OGS-00009:ukb-b-19953" "OGS-00009:ukb-b-19953"
+ $ chr.exposure               : chr  "16" "18"
+ $ pos.exposure               : int  53772541 60161902
+ $ effect_allele.exposure     : chr  "A" "C"
+ $ other_allele.exposure      : chr  "G" "T"
+ $ SNP                        : chr  "16:53772541:G:A" "18:60161902:T:C"
+ $ rsid.exposure              : chr  "rs56094641" "rs6567160"
+ $ r2_pred.exposure           : num  NA NA
+ $ effective_n.exposure       : num  NA NA
+ $ association_status.exposure: chr  "observed" "observed"
+ $ ...
 ```
 
 This returns a set of LD clumped SNPs that are GWAS significant for BMI. Some things differ from earlier versions of TwoSampleMR:
 
 - The effects of continuous traits such as BMI are **per SD of the trait**, so an MR estimate for a continuous exposure is per SD of the exposure. `effect_scale.exposure` says which scale an effect is on.
-- Positions are on GRCh38, and a variant that has no rsID has its ALID as `SNP`: `chromosome:position:effect allele:other allele`.
-- The clumping is done by OpenGWAS, in the LD reference (an "LD Store") whose ancestry matches the study's assigned ancestry, at that LD Store's own thresholds (r^2^ about 0.03 within 10,000 kb). `clump_ld.exposure`, `clump_ld_choice.exposure`, `clump_r2.exposure` and `clump_kb.exposure` record which LD and thresholds were used.
+- Positions are on GRCh38, and `SNP` is the variant's CPRA, `chromosome:position:REF:ALT`, which names exactly one variant. The rsID is its own column, `rsid.exposure` (`NA` for a variant with none). `effect_allele.exposure` is ALT, `other_allele.exposure` is REF, and `beta.exposure` and `eaf.exposure` are for ALT. For Imputed Associations, `r2_pred.exposure` and `effective_n.exposure` say how well they were predicted (`NA` for observed ones); nothing is filtered by them.
+- The clumping is done by OpenGWAS, in the LD reference (an "LD Store") whose ancestry matches the study's assigned ancestry, at that LD resource's own thresholds (opengwasr's defaults: each chromosome's Far Threshold within 8,000 kb or its far reach, and on the API Source stored Clumps when the request matches). `clump_ld.exposure`, `clump_ld_choice.exposure`, `clump_r2.exposure` and `clump_kb.exposure` record which LD and thresholds were used.
 
 You can specify various parameters for this function:
 
 - `p1` = P-value threshold for keeping a SNP
 - `clump` = Whether or not to return independent SNPs only (default is `TRUE`)
-- `r2` = The maximum LD R-square allowed between returned SNPs. Leave it as `NULL` for the LD Store's own threshold: the LD Stores refuse the old `r2 = 0.001` within 10,000 kb.
-- `kb` = The distance in which to search for LD R-square values. Leave it as `NULL` for the LD Store's own window.
+- `r2` = The maximum LD R-square allowed between returned SNPs. Leave it as `NULL` for the LD resource's own threshold: the LD Stores refuse the old `r2 = 0.001` within 10,000 kb, and opengwasr's refusal is passed on as it is.
+- `kb` = The distance in which to search for LD R-square values. Leave it as `NULL` for the LD resource's own window.
 
 By changing the `p1` parameter it is possible to obtain SNP effects for constructing polygenic risk scores. At most 10,000 variants are returned for each study.
 
@@ -364,7 +375,7 @@ The variants are ranked by their p-values, and amongst those SNPs that have LD R
 c(unclumped = nrow(bmi_unclumped_dat), clumped = nrow(bmi_exp_dat))
 ```
 
-The `clump_data()` function takes any data frame that has been formatted to be an exposure data type of data frame. It needs each variant to be named by an rsID or an ALID (the `SNP` column), and, for rsIDs, either the GRCh38 `chr.exposure` and `pos.exposure` columns (use `chr_col` and `pos_col` in `format_data()`) or for OpenGWAS to know the rsID. Variants it cannot name, or that the LD reference does not hold, are left out of the result, with a message or warning. Note that for the instruments in the MRInstruments package the SNPs are already LD clumped.
+The `clump_data()` function takes any data frame that has been formatted to be an exposure data type of data frame. It needs each variant to be named by a CPRA, `chromosome:position:REF:ALT` on GRCh38, or an rsID (the `SNP` column), and, for an rsID that names more than one variant, the GRCh38 `chr.exposure` and `pos.exposure` columns (use `chr_col` and `pos_col` in `format_data()`) and alleles to tell them apart. Note that `format_data()` lower-cases `SNP`, so give CPRAs from your own files to opengwasr as they are, in upper case. Variants it cannot name, or that the LD reference does not hold, are left out of the result, with a message or warning. Note that for the instruments in the MRInstruments package the SNPs are already LD clumped.
 
 **Note:** The LD references only hold variants that are common in the reference sample.
 

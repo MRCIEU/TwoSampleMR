@@ -5,8 +5,8 @@
 #' function converts from the TwoSampleMR format to the MRInput class.
 #'
 #' @param dat Output from the [harmonise_data()] function.
-#' @param get_correlations Default `FALSE`. If `TRUE` then extract the LD matrix for the SNPs from an OpenGWAS LD Store with [ld_matrix()]. From an LD Store, pairs below its Far Threshold are 0, and pairs it cannot measure (other chromosomes, beyond its far window) are set to 0 too, treated as independent, with a message giving how many.
-#' @param pop If `get_correlations` is `TRUE` then the ancestry (or LD Store id) of the LD Store on the OpenGWAS API to use. On an API Source this is `opengwasr::og_api(inherit = src, ld_store = pop)`, keeping your Source's URL and key; on a Local Source it is refused (`twosamplemr_pop_local`), so use `src = opengwasr::og_api()` or a Local Source with a PLINK Reference. The default, `NULL`, is the Source's own LD resource if it carries one, else the European LD Store on the API Source (see [ld_matrix()]).
+#' @param get_correlations Default `FALSE`. If `TRUE` then extract the LD matrix for the SNPs from an OpenGWAS LD Store with [ld_matrix()]. From an LD Store, pairs it does not hold (other chromosomes, beyond its far window) are set to 0, treated as independent, with a message giving how many.
+#' @param pop If `get_correlations` is `TRUE` then the ancestry (or LD Store id) of the LD Store on the OpenGWAS API to use. On an API Source this is `opengwasr::og_api(inherit = src, ld = pop)`, keeping your Source's URL and key; on a Local Source it is refused (`twosamplemr_pop_local`), so use `src = opengwasr::og_api()` or a Local Source with a PLINK Reference. The default, `NULL`, is the Source's own LD resource if it carries one, else the European LD Store on the API Source (see [ld_matrix()]).
 #' @param bfile If `get_correlations` is `TRUE`, the prefix of a PLINK fileset to use as the LD reference instead of an LD Store. Default = `NULL`
 #' @param plink_bin Path to the plink binary for `bfile`. Default = `NULL`
 #' @param src A Source from opengwasr, used with `get_correlations`: [opengwasr::og_api()], or a Local Source, [opengwasr::og_local()], whose own LD resource is then used. The default, [opengwasr::og_api()] (named as TwoSampleMR's), is made only when it is needed.
@@ -79,13 +79,17 @@ dat_to_MRInput <- function(
 #' LD matrix returns with rsid_ea_oa identifiers. Make sure that they are oriented to the same effect allele as the summary dataset. Summary dataset can be exposure dataset or harmonised dataset.
 #'
 #' @param x Exposure dataset or harmonised dataset
-#' @param ld Output from [ld_matrix()]. A matrix named by ALID is renamed `<SNP>_<allele1>_<allele2>`, with `SNP` as in `x`.
-#' @param src A Source from opengwasr, used only to find the ALIDs of rsIDs in `x` that have no position.
+#' @param ld Output from [ld_matrix()]. A matrix named by CPRA is renamed `<SNP>_<allele1>_<allele2>`, with `SNP` as in `x`.
+#' @param src A Source from opengwasr, used only to find the CPRAs of rsIDs and positions in `x` that are not CPRAs.
 #'
 #' @export
 #' @return List of exposure dataset and harmonised LD matrix
 harmonise_ld_dat <- function(x, ld, src = twosamplemr_source()) {
   ld <- name_ld_by_snp(x, ld, src)
+  if (nrow(ld) == 0) {
+    message(" - none of the SNPs could be aligned to the LD reference panel")
+    return(NULL)
+  }
   snpnames <- do.call(rbind, strsplit(rownames(ld), split = "_"))
   i1 <- snpnames[, 1] %in% x$SNP
   ld <- ld[i1, i1, drop = FALSE]
@@ -338,32 +342,80 @@ run_mrmix <- function(dat) {
 }
 
 
-# An LD Store names its matrix by ALID. This renames it `<SNP>_<allele1>_<allele2>`, with `SNP` as
-# `x` names it, which is how a matrix made from a PLINK reference is named; variants of `x` that are
+# An LD Store names its matrix by CPRA, `chromosome:position:REF:ALT`, with r for ALT. This renames it
+# `<SNP>_<allele1>_<allele2>`, with `SNP` as `x` names it and the alleles ALT then REF, which is how a
+# matrix made from a PLINK reference is named (with its first allele first); variants of `x` that are
 # not in the matrix are not renamed, and those of the matrix that are not in `x` are dropped.
 name_ld_by_snp <- function(x, ld, src) {
-  alid <- grepl(alid_pattern, rownames(ld))
-  if (!all(alid)) {
-    return(ld)
+  cpra <- grepl(cpra_pattern, rownames(ld))
+  if (!all(cpra)) {
+    return(name_plink_ld_by_snp(x, ld))
   }
-  at <- match(rownames(ld), dat_alids(x, src))
+  at <- match(rownames(ld), dat_cpras(x, src))
   parts <- do.call(rbind, strsplit(rownames(ld), ":", fixed = TRUE))
-  name <- paste(x$SNP[at], parts[, 3], parts[, 4], sep = "_")
+  name <- paste(x$SNP[at], parts[, 4], parts[, 3], sep = "_")
   ld <- ld[!is.na(at), !is.na(at), drop = FALSE]
   rownames(ld) <- colnames(ld) <- name[!is.na(at)]
   ld
 }
 
 
+# A PLINK Reference's matrix is named `<rsid>_<allele1>_<allele2>` by opengwasr, which matched each
+# variant to the reference by its rsID. This joins on that label (the rsID of `x`, `rsid.exposure` or
+# `rsid.outcome`, else `SNP` itself where that is an rsID) and names the matrix `<SNP>_<allele1>_<allele2>`,
+# keeping opengwasr's alleles; harmonise_ld_dat() aligns them to `x`.
+name_plink_ld_by_snp <- function(x, ld) {
+  parts <- do.call(rbind, strsplit(rownames(ld), "_", fixed = TRUE))
+  rsid <- as.character(x$SNP)
+  for (column in c("rsid.outcome", "rsid.exposure")) {
+    if (column %in% names(x)) rsid <- ifelse(is.na(x[[column]]), rsid, as.character(x[[column]]))
+  }
+  at <- match(parts[, 1], rsid)
+  ld <- ld[!is.na(at), !is.na(at), drop = FALSE]
+  rownames(ld) <- colnames(ld) <- paste(x$SNP[at[!is.na(at)]], parts[!is.na(at), 2], parts[!is.na(at), 3], sep = "_")
+  ld
+}
+
+# What a PLINK Reference is asked for: a data frame of the CPRA and `rsid` of each variant of `x`, which
+# opengwasr matches to the reference by rsID without looking anything up (an LD-only Source has nothing to
+# look up in). Data whose `SNP` are not CPRAs (own rsID data) are asked for by rsID, as they always were.
+plink_variants <- function(x) {
+  snp <- unique(as.character(x$SNP))
+  rsid <- rep(NA_character_, length(snp))
+  for (column in c("rsid.outcome", "rsid.exposure")) {
+    if (column %in% names(x)) {
+      have <- as.character(x[[column]])[match(snp, x$SNP)]
+      rsid <- ifelse(is.na(have), rsid, have)
+    }
+  }
+  if (all(grepl(cpra_pattern, toupper(snp))) && any(!is.na(rsid))) {
+    # opengwasr labels a PLINK matrix by rsID alone, so two CPRAs of one rsID can't be told apart in it
+    # (opengwas/opengwasr#87): until it returns allele-matched labels, those rows are left out.
+    shared <- !is.na(rsid) & (duplicated(rsid) | duplicated(rsid, fromLast = TRUE))
+    if (any(shared)) {
+      warning(
+        "Left out of the PLINK LD request because their rsID is shared by more than one CPRA ",
+        "(opengwasr labels the matrix by rsID alone, opengwas/opengwasr#87): ",
+        paste(snp[shared], collapse = ", "),
+        call. = FALSE
+      )
+      snp <- snp[!shared]
+      rsid <- rsid[!shared]
+    }
+    return(data.frame(cpra = toupper(snp), rsid = rsid, stringsAsFactors = FALSE))
+  }
+  snp
+}
+
 # The LD matrix of the variants of `x` for MendelianRandomization, harmonised to `x`, or NULL if none
-# can be. From an LD Store the pairs below its Far Threshold are 0 (`fill_below_t_far`), and the
-# remaining unmeasured pairs are set to 0 too; a PLINK Reference's matrix (`bfile`, or the Source's
+# can be. From an LD Store the pairs it does not hold are set to 0 (by complete_ld(), with a message
+# saying how many); a PLINK Reference's matrix (`bfile`, or the Source's
 # own) is complete already, and is left as it is.
 ld_for_mr_input <- function(x, pop, bfile, plink_bin, src) {
   message(" - obtaining LD matrix")
   ld_src <- ld_source(src, pop, bfile, plink_bin, ids = NULL)
   plink <- is_plink_source(ld_src)
-  ld <- opengwasr_ld_matrix(ld_src, unique(x$SNP), fill_below_t_far = !plink)
+  ld <- opengwasr_ld_matrix(ld_src, if (plink) plink_variants(x) else unique(x$SNP))
   out <- harmonise_ld_dat(x, ld, src)
   if (is.null(out)) {
     return(NULL)

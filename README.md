@@ -21,7 +21,21 @@ data automatically, and a wide range of methods to run the analysis.
 
 ## ALPHA version 0.8.0 - early release of new OpenGWAS infrastructure
 
-The version on this branch replaces the `ieugwasr` package with the new `opengwasr` package, which provides access to an overhauled OpenGWAS data architecture.
+The version on this branch replaces the `ieugwasr` package with the new
+`opengwasr` package, which provides access to an overhauled OpenGWAS
+data architecture.
+
+Three things change in what you get back from `extract_instruments()`
+and `extract_outcome_data()`:
+
+- `SNP` is the variant’s CPRA, `chromosome:position:REF:ALT` on GRCh38,
+  which names exactly one variant. The rsID is its own column,
+  `rsid.exposure` or `rsid.outcome`.
+- Effects are for ALT: `effect_allele` is ALT, `other_allele` is REF,
+  and `beta` and `eaf` are for ALT.
+- For Imputed Associations, `r2_pred` and `effective_n` are carried
+  through (with `association_status`), and `mr()` reports
+  `nsnp_imputed`. Nothing is filtered by them.
 
 ## Installation
 

@@ -22,9 +22,9 @@ extract_instruments(
 
 \item{clump}{Whether to clump results (\code{1}) or not (\code{0}). Default is \code{1}. (\code{TRUE} and \code{FALSE} are also allowed for backwards compatibility.) Unclumped, or clumped, you get at most 10,000 variants per Analysis (opengwasr warns if there were more).}
 
-\item{r2}{Clumping r2 cut off. The default, \code{NULL}, is the LD Store's own threshold (about \code{0.03}). Required with a PLINK Reference (a Local Source's \code{bfile}).}
+\item{r2}{Clumping r2 cut off. The default, \code{NULL}, is the LD resource's own threshold, so opengwasr's default applies. Required with a PLINK Reference (a Local Source's \code{bfile}).}
 
-\item{kb}{Clumping distance cutoff. The default, \code{NULL}, is the LD Store's own window (\code{10000}). Required with a PLINK Reference (a Local Source's \code{bfile}).}
+\item{kb}{Clumping distance cutoff. The default, \code{NULL}, is the LD resource's own window, so opengwasr's default applies. Required with a PLINK Reference (a Local Source's \code{bfile}).}
 
 \item{opengwas_jwt}{Deprecated and ignored. Credentials come from \code{src}: \code{\link[opengwasr:og_api]{opengwasr::og_api()}} reads \code{OPENGWAS_JWT}.}
 
@@ -47,12 +47,15 @@ what \code{id.exposure} holds. Legacy OpenGWAS ids such as \code{ukb-b-19953} ar
 one Analysis, and an id that names no Analysis is an error.
 \item Effects of continuous traits are per SD of the trait, and \code{effect_scale.exposure} says so
 (\code{"sd"} or \code{"log_or"}). Estimates from \code{\link[=mr]{mr()}} then are per SD of the exposure.
-\item \code{SNP} is the rsID, or the ALID (\verb{chromosome:position:effect allele:other allele}, on GRCh38) of a
-variant that has no rsID.
-\item Clumping uses the Source's LD resource (\code{opengwasr::og_api(ld_store = )}, or a Local Source's
+\item \code{SNP} is the variant's CPRA (\code{chromosome:position:REF:ALT}, on GRCh38), which names exactly one
+variant; the rsID is its own column, \code{rsid.exposure} (\code{NA} for a variant with none). \code{effect_allele.exposure}
+is ALT and \code{other_allele.exposure} is REF, and the effect and \code{eaf.exposure} are for ALT, as opengwasr returns them.
+\item \code{r2_pred.exposure} and \code{effective_n.exposure} are the r2_pred Score and Effective N of an Imputed
+Association (\code{NA} for an Observed one), carried as they are: nothing is filtered or reweighted by them.
+\item Clumping uses the Source's LD resource (\code{opengwasr::og_api(ld = )}, or a Local Source's
 PLINK Reference; see below), or, on a plain \code{\link[opengwasr:og_api]{opengwasr::og_api()}}, the LD Store matching each
-Analysis's Assigned Ancestry. An LD Store clumps at its own thresholds unless you set \code{r2} and
-\code{kb}. The LD used and the thresholds applied are in \code{clump_ld.exposure}, \code{clump_ld_choice.exposure},
+Analysis's Assigned Ancestry. An LD resource clumps at its own thresholds unless you set \code{r2} and
+\code{kb}; the default for both is \code{NULL}, so opengwasr's apply (on the API Source, stored Clumps when the request matches). The LD used and the thresholds applied are in \code{clump_ld.exposure}, \code{clump_ld_choice.exposure},
 \code{clump_r2.exposure} and \code{clump_kb.exposure}. TwoSampleMR's old thresholds, \code{r2 = 0.001} within
 \code{kb = 10000}, are refused by the LD Stores, so they are not the default.
 \item \code{association_status.exposure} says whether each Association was observed in the study or

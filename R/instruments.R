@@ -10,12 +10,15 @@
 #'   one Analysis, and an id that names no Analysis is an error.
 #' * Effects of continuous traits are per SD of the trait, and `effect_scale.exposure` says so
 #'   (`"sd"` or `"log_or"`). Estimates from [mr()] then are per SD of the exposure.
-#' * `SNP` is the rsID, or the ALID (`chromosome:position:effect allele:other allele`, on GRCh38) of a
-#'   variant that has no rsID.
-#' * Clumping uses the Source's LD resource (`opengwasr::og_api(ld_store = )`, or a Local Source's
+#' * `SNP` is the variant's CPRA (`chromosome:position:REF:ALT`, on GRCh38), which names exactly one
+#'   variant; the rsID is its own column, `rsid.exposure` (`NA` for a variant with none). `effect_allele.exposure`
+#'   is ALT and `other_allele.exposure` is REF, and the effect and `eaf.exposure` are for ALT, as opengwasr returns them.
+#' * `r2_pred.exposure` and `effective_n.exposure` are the r2_pred Score and Effective N of an Imputed
+#'   Association (`NA` for an Observed one), carried as they are: nothing is filtered or reweighted by them.
+#' * Clumping uses the Source's LD resource (`opengwasr::og_api(ld = )`, or a Local Source's
 #'   PLINK Reference; see below), or, on a plain [opengwasr::og_api()], the LD Store matching each
-#'   Analysis's Assigned Ancestry. An LD Store clumps at its own thresholds unless you set `r2` and
-#'   `kb`. The LD used and the thresholds applied are in `clump_ld.exposure`, `clump_ld_choice.exposure`,
+#'   Analysis's Assigned Ancestry. An LD resource clumps at its own thresholds unless you set `r2` and
+#'   `kb`; the default for both is `NULL`, so opengwasr's apply (on the API Source, stored Clumps when the request matches). The LD used and the thresholds applied are in `clump_ld.exposure`, `clump_ld_choice.exposure`,
 #'   `clump_r2.exposure` and `clump_kb.exposure`. TwoSampleMR's old thresholds, `r2 = 0.001` within
 #'   `kb = 10000`, are refused by the LD Stores, so they are not the default.
 #' * `association_status.exposure` says whether each Association was observed in the study or
@@ -33,8 +36,8 @@
 #' @param outcomes Array of outcome IDs (see [available_outcomes()]).
 #' @param p1 Significance threshold. The default is `5e-8`. OpenGWAS indexes `5e-8`, `5e-6` and `5e-4`.
 #' @param clump Whether to clump results (`1`) or not (`0`). Default is `1`. (`TRUE` and `FALSE` are also allowed for backwards compatibility.) Unclumped, or clumped, you get at most 10,000 variants per Analysis (opengwasr warns if there were more).
-#' @param r2 Clumping r2 cut off. The default, `NULL`, is the LD Store's own threshold (about `0.03`). Required with a PLINK Reference (a Local Source's `bfile`).
-#' @param kb Clumping distance cutoff. The default, `NULL`, is the LD Store's own window (`10000`). Required with a PLINK Reference (a Local Source's `bfile`).
+#' @param r2 Clumping r2 cut off. The default, `NULL`, is the LD resource's own threshold, so opengwasr's default applies. Required with a PLINK Reference (a Local Source's `bfile`).
+#' @param kb Clumping distance cutoff. The default, `NULL`, is the LD resource's own window, so opengwasr's default applies. Required with a PLINK Reference (a Local Source's `bfile`).
 #' @param opengwas_jwt Deprecated and ignored. Credentials come from `src`: [opengwasr::og_api()] reads `OPENGWAS_JWT`.
 #' @param force_server Deprecated and ignored. Clumping uses the Source's LD resource, or on a plain [opengwasr::og_api()] the LD Store matching each Analysis's Assigned Ancestry.
 #' @param src A Source from opengwasr: [opengwasr::og_api()], or a Local Source, [opengwasr::og_local()], which reads Store Releases you have downloaded. The default, [opengwasr::og_api()] (named as TwoSampleMR's), is made only when it is needed.

@@ -6,7 +6,7 @@ test_that("exposure data 1", {
   # exp_dat <- extract_instruments("ieu-a-2")
   d <- exp_dat %>% add_rsq()
   expect_true("rsq.exposure" %in% names(d))
-  expect_true("effective_n.exposure" %in% names(d))
+  expect_true("effective_samplesize.exposure" %in% names(d))
 })
 
 test_that("exposure data 2", {
@@ -20,7 +20,7 @@ test_that("exposure data 2", {
   }
   d <- d %>% add_rsq()
   expect_true("rsq.exposure" %in% names(d))
-  expect_true("effective_n.exposure" %in% names(d))
+  expect_true("effective_samplesize.exposure" %in% names(d))
 })
 
 exposure <- exp_dat[1:5, ]
@@ -40,7 +40,7 @@ test_that("outcome data 1", {
     skip("Server issues")
   }
   expect_true("rsq.outcome" %in% names(d))
-  expect_true("effective_n.outcome" %in% names(d))
+  expect_true("effective_samplesize.outcome" %in% names(d))
 })
 
 test_that("outcome data 2", {
@@ -58,7 +58,7 @@ test_that("outcome data 2", {
     skip("Server issues")
   }
   expect_true("rsq.outcome" %in% names(d))
-  expect_true("effective_n.outcome" %in% names(d))
+  expect_true("effective_samplesize.outcome" %in% names(d))
 })
 
 test_that("dat 2", {
@@ -72,7 +72,7 @@ test_that("dat 2", {
   }
   d <- d %>% add_rsq()
   expect_true("rsq.outcome" %in% names(d) & "rsq.exposure" %in% names(d))
-  expect_true("effective_n.outcome" %in% names(d) & "effective_n.exposure" %in% names(d))
+  expect_true("effective_samplesize.outcome" %in% names(d) & "effective_samplesize.exposure" %in% names(d))
 })
 
 test_that("dat ukb-d", {

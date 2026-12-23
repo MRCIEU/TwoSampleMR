@@ -26,9 +26,13 @@ available_outcomes <- function(opengwas_jwt = NULL, src = twosamplemr_source()) 
 #'
 #' The data come from opengwasr (see [opengwasr::og_associations()]).
 #'
-#' * `snps` are rsIDs, or ALIDs (`chromosome:position:effect allele:other allele`, on GRCh38; see
-#'   [opengwasr::og_alid()]). `SNP` in the result is the rsID, or the ALID for a variant you asked
-#'   for by ALID or that has no rsID.
+#' * `snps` are CPRAs (`chromosome:position:REF:ALT`, on GRCh38) or rsIDs. `SNP` in the result is
+#'   always the CPRA, which names exactly one variant, and `rsid.outcome` is the rsID (`NA` for a
+#'   variant with none). An rsID can name several variants, and gives every one. `effect_allele.outcome`
+#'   is ALT, `other_allele.outcome` is REF, and the effect and `eaf.outcome` are for ALT. To harmonise
+#'   with an exposure, join by `SNP`, so the exposure needs CPRAs too, as [extract_instruments()] gives.
+#' * `r2_pred.outcome` and `effective_n.outcome` are the r2_pred Score and Effective N of an Imputed
+#'   Association (`NA` for an Observed one), carried as they are: nothing is filtered or reweighted by them.
 #' * LD proxies are no longer looked up. The Store Releases opengwasr reads are Reference-Completed:
 #'   they hold an Imputed Association for most variants a study did not report. Those come back
 #'   as the variant itself, and `association_status.outcome` says `"imputed"` for them (and
@@ -42,7 +46,7 @@ available_outcomes <- function(opengwas_jwt = NULL, src = twosamplemr_source()) 
 #' * On a Local Source ([opengwasr::og_local()]) the Associations are read from Store Releases you
 #'   have downloaded. A legacy id is refused there (error class `opengwasr_legacy_id_local`).
 #'
-#' @param snps Array of SNP rs IDs.
+#' @param snps Array of CPRAs or rsIDs.
 #' @param outcomes Array of IDs (see \code{id} column in output from [available_outcomes()]).
 #' @param proxies Deprecated and ignored: Imputed Associations replace proxies.
 #' @param rsq Deprecated and ignored.

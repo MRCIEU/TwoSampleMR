@@ -38,7 +38,7 @@ id_outcome <- "ebi-a-GCST003116"
 mv_exposure_dat <- mv_extract_exposures(id_exposure)
 mv_outcome_dat <- extract_outcome_data(mv_exposure_dat$SNP, id_outcome)
 snplist <- c("rs72634826", "rs2295363", "rs4648450", "rs2076363")
-ld_mat <- ld_matrix(snplist, fill_below_t_far = TRUE)
+ld_mat <- ld_matrix(snplist, fill = 0)
 # `ao` is cut down to the studies the vignette names
 save(ao, bmi_exp_dat, chd_out_dat, mv_exposure_dat, mv_outcome_dat, ld_mat, file = file.path("inst", "extdata", "vig_perform_mr.RData"), compress = "xz")
 ```
@@ -46,6 +46,8 @@ save(ao, bmi_exp_dat, chd_out_dat, mv_exposure_dat, mv_outcome_dat, ld_mat, file
 ```{r, echo=FALSE, eval=TRUE, warning=FALSE}
 load(system.file("extdata", "vig_perform_mr.RData", package = "TwoSampleMR"))
 ```
+
+> **Note on the stored data.** The data these vignettes load were saved before the move to CPRA, so their `SNP` column is shown as rsIDs and their effect allele as each study's own. A fresh call returns `SNP` as the CPRA (`chromosome:position:REF:ALT`), `rsid.exposure` or `rsid.outcome` as the rsID, and effects for ALT (see the CPRA description in `vignette("exposure")`). Everything else here is unchanged.
 
 ## Introduction
 
@@ -850,14 +852,14 @@ The TwoSampleMR package has not implemented this yet, but the [MendelianRandomiz
 
 ```{r eval=FALSE}
 snplist <- c("rs72634826", "rs2295363", "rs4648450", "rs2076363")
-ld_mat <- ld_matrix(snplist, fill_below_t_far = TRUE)
+ld_mat <- ld_matrix(snplist, fill = 0)
 ```
 
 ```{r}
 ld_mat
 ```
 
-Here `ld_matrix()` returns the LD correlation values (not R^2^) for each pair of variants present in the LD reference. The matrix is named by ALID (`chromosome:position:allele:allele`, GRCh38), and the sign of each value refers to the first allele in the names. A matrix made from your own PLINK reference (`bfile`) is named `<rsid>_<allele1>_<allele2>` instead. The LD Stores do not hold every pair: a pair they do not hold is `NA`, unless you set `fill_below_t_far = TRUE`, which sets to 0 the pairs that they know are only weakly linked (below their Far Threshold, within 10,000 kb). Pairs further apart, or on different chromosomes, stay `NA`.
+Here `ld_matrix()` returns the LD correlation values (not R^2^) for each pair of variants present in the LD reference. The matrix is named by CPRA (`chromosome:position:REF:ALT`, GRCh38), and the sign of each value refers to ALT. A matrix made from your own PLINK reference (`bfile`) is named `<rsid>_<allele1>_<allele2>` instead. The LD Stores do not hold every pair: a pair they do not hold is `NA`, unless you set `fill`, such as `fill = 0`, which fills every pair they do not hold (pairs further apart, or on different chromosomes, included).
 
 ```{r}
 dat <- harmonise_data(

@@ -77,13 +77,13 @@ read_exposure_data(
 
 \item{pos_col}{Optional column name for genetic position Default is \code{"pos"}.}
 
-\item{clump_kb}{Clumping window in kb. The default, \code{NULL}, is the LD Store's own (10,000).}
+\item{clump_kb}{Clumping window in kb. The default, \code{NULL}, is the LD resource's own: 8,000 kb or its far reach, whichever is less.}
 
-\item{clump_r2}{Clumping r2 cutoff. The default, \code{NULL}, is the LD Store's own.}
+\item{clump_r2}{Clumping r2 cutoff. The default, \code{NULL}, is the LD resource's own: each chromosome's Far Threshold.}
 
 \item{clump_p1}{Clumping sig level for index SNPs, default is \code{1}: variants with a larger p-value are left out.}
 
-\item{pop}{Ancestry (\code{"EUR"}, \code{"SAS"}, \code{"EAS"}, \code{"AFR"} or \code{"AMR"}) or LD Store id (see \code{opengwasr::og_ld_stores()}) of the LD Store on the OpenGWAS API to use. On an API Source this is \code{opengwasr::og_api(inherit = src, ld_store = pop)}, which keeps your Source's URL and key. On a Local Source it is refused (error class \code{twosamplemr_pop_local}): use \code{src = opengwasr::og_api()} for the API's LD Store, or a Local Source with a PLINK Reference, \code{opengwasr::og_local(gwas = , bfile = )}. The default, \code{NULL}, is the Source's own LD resource if it carries one (\code{opengwasr::og_api(ld_store = )}, \code{opengwasr::og_local(bfile = )}), else matches the Assigned Ancestry of the Analyses in \code{dat}. \code{"legacy"} is deprecated and means \code{"EUR"}.}
+\item{pop}{Ancestry (\code{"EUR"}, \code{"SAS"}, \code{"EAS"}, \code{"AFR"} or \code{"AMR"}) or an LD resource of opengwasr's LD Resource Registry (an \verb{OGL-} id or a label, see \code{opengwasr::og_ld_stores()}) on the OpenGWAS API to use. On an API Source this is \code{opengwasr::og_api(inherit = src, ld = pop)}, which keeps your Source's URL and key. On a Local Source it is refused (error class \code{twosamplemr_pop_local}): use \code{src = opengwasr::og_api()} for the API's LD Store, or a Local Source with a PLINK Reference, \code{opengwasr::og_local(gwas = , bfile = )}. The default, \code{NULL}, is the Source's own LD resource if it carries one (\code{opengwasr::og_api(ld = )}, \code{opengwasr::og_local(bfile = )}), else matches the Assigned Ancestry of the Analyses in \code{dat}. \code{"legacy"} is deprecated and means \code{"EUR"}.}
 
 \item{bfile}{Prefix of a PLINK fileset (\code{.bed}, \code{.bim}, \code{.fam}) to clump with locally instead of an LD Store. Default = \code{NULL}}
 

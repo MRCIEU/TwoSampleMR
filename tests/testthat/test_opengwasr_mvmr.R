@@ -43,11 +43,12 @@ test_that("mv_extract_exposures() extracts instruments and their effects on ever
 
   expect_setequal(unique(mv$id.exposure), c(bmi_id, cad_id))
   # Every SNP kept has an effect on each exposure, and the palindromic A/T variants and the ones
-  # that fail harmonisation are gone: 11 of the 17 BMI instruments (and CAD's own, all among them).
-  expect_equal(nrow(mv), 22)
+  # that fail harmonisation are gone: 15 of the 17 BMI instruments (and CAD's own, all among them),
+  # named by CPRA, the Imputed ones without an rsID among them.
+  expect_equal(nrow(mv), 30)
   expect_true(all(table(mv$SNP) == 2))
-  expect_false("rs10203386" %in% mv$SNP)
-  expect_true(all(mv$SNP %in% fixture("tophits-bmi")$rsid))
+  expect_false("2:24913997:T:A" %in% mv$SNP)
+  expect_true(all(mv$SNP %in% fixture("tophits-bmi")$cpra))
 
   asked <- calls_to(state, "og_tophits")[[1]]$args
   expect_equal(asked$analyses, c(bmi_id, cad_id))

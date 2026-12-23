@@ -43,6 +43,8 @@ save(ao, bmi_exp_dat, chd_out_dat1, chd_out_dat2, file = file.path("inst", "extd
 load(system.file("extdata", "vig_outcome.RData", package = "TwoSampleMR"))
 ```
 
+> **Note on the stored data.** The data these vignettes load were saved before the move to CPRA, so their `SNP` column is shown as rsIDs and their effect allele as each study's own. A fresh call returns `SNP` as the CPRA (`chromosome:position:REF:ALT`), `rsid.exposure` or `rsid.outcome` as the rsID, and effects for ALT (see the CPRA description in `vignette("exposure")`). Everything else here is unchanged.
+
 Once instruments for the exposure trait have been specified, those variants need to be extracted from the outcome trait.
 
 ## Available studies in the OpenGWAS database
@@ -75,8 +77,16 @@ Let's get the instruments for BMI from the UK Biobank study as an example:
 bmi_exp_dat <- extract_instruments(outcomes = "ukb-b-19953")
 ```
 
-```{r}
-head(bmi_exp_dat[, 1:12])
+```text
+# illustrative: the shape of the result, with CPRA `SNP`, and ALT as the effect allele
+  id.exposure                  chr.exposure pos.exposure effect_allele.exposure other_allele.exposure ...
+1 OGS-00009:ukb-b-19953        16           53772541     A                      G                     ...
+2 OGS-00009:ukb-b-19953        18           60161902     C                      T                     ...
+3 OGS-00009:ukb-b-19953        2            628504       A                      G                     ...
+  ...  SNP               rsid.exposure
+  ...  16:53772541:G:A   rs56094641
+  ...  18:60161902:T:C   rs6567160
+  ...  2:628504:G:A      rs6744646
 ```
 
 We now need to find a suitable GWAS for coronary artery disease. We can search the available studies:
@@ -94,7 +104,7 @@ chd_out_dat1 <- extract_outcome_data(
 )
 ```
 
-The `extract_outcome_data()` function is flexible. The `snps` argument only requires an array of rsIDs (or ALIDs, `chromosome:position:effect allele:other allele` on GRCh38), and the `outcomes` argument can be a vector of outcomes, e.g.
+The `extract_outcome_data()` function is flexible. The `snps` argument only requires an array of rsIDs or CPRAs (`chromosome:position:REF:ALT` on GRCh38). `SNP` in the result is always the CPRA, with `rsid.outcome` beside it, and the effect is for ALT (`effect_allele.outcome`), so join it to an exposure by CPRA, and the `outcomes` argument can be a vector of outcomes, e.g.
 ```{r eval=FALSE}
 chd_out_dat2 <- extract_outcome_data(
   snps = bmi_exp_dat$SNP,
