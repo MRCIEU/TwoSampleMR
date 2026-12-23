@@ -124,9 +124,9 @@ TwoSampleMR reads OpenGWAS through the [opengwasr](https://github.com/opengwas/o
 ## What has changed in version 0.8.0
 
 - The effects of continuous traits are per SD of the trait, so the MR estimate of a continuous exposure is per SD of the exposure.
-- Analyses are named `<store_id>:<analysis_id>`, and variants without an rsID are named by their ALID, on GRCh38.
-- Instruments are clumped in an LD reference whose ancestry matches the study's, at its own thresholds (the old 0.001 within 10,000 kb is refused).
-- Imputed Associations replace LD proxies.
+- Analyses are named `<store_id>:<analysis_id>`, and `SNP` is the variant's CPRA (`chromosome:position:REF:ALT`, on GRCh38), with the rsID in its own column (`rsid.exposure`, `rsid.outcome`). Effects are for ALT: `effect_allele` is ALT and `other_allele` is REF.
+- Instruments are clumped in an LD reference whose ancestry matches the study's, at its own thresholds (`r2` and `kb` default to `NULL`, so opengwasr's apply; the old 0.001 within 10,000 kb is refused).
+- Imputed Associations replace LD proxies. `r2_pred` and `effective_n` are carried through extraction and `harmonise_data()` as `r2_pred.outcome` and so on, and `mr()` reports `nsnp_imputed`.
 - The old OpenGWAS R client is no longer used. `ldsc_h2()` and `ldsc_rg()` are not available until opengwasr can serve them.
 
 See the NEWS for details.

@@ -94,7 +94,7 @@ chd_out_dat1 <- extract_outcome_data(
 )
 ```
 
-The `extract_outcome_data()` function is flexible. The `snps` argument only requires an array of rsIDs (or ALIDs, `chromosome:position:effect allele:other allele` on GRCh38), and the `outcomes` argument can be a vector of outcomes, e.g.
+The `extract_outcome_data()` function is flexible. The `snps` argument only requires an array of rsIDs or CPRAs (`chromosome:position:REF:ALT` on GRCh38). `SNP` in the result is always the CPRA, with `rsid.outcome` beside it, and the effect is for ALT (`effect_allele.outcome`), so join it to an exposure by CPRA, and the `outcomes` argument can be a vector of outcomes, e.g.
 ```{r eval=FALSE}
 chd_out_dat2 <- extract_outcome_data(
   snps = bmi_exp_dat$SNP,
