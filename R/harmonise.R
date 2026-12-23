@@ -53,7 +53,7 @@
 #'   variants are named on GRCh38's forward strand and its effects are all for ALT, so such rows are
 #'   already aligned, and inferring a strand from allele frequencies could only flip an effect that is
 #'   right. Every other row gets action 2, as before, and one message says how many rows needed
-#'   frequency-based strand inference. For your own data, `align_data()` (opengwas/opengwasr#68) puts it
+#'   frequency-based strand inference. For your own data, [align_data()] puts it
 #'   on GRCh38 CPRAs, so no inference is needed. To have action 2 for every row, as in earlier versions,
 #'   pass `action = 2`.
 #' * `action = 1`: Assume all alleles are coded on the forward strand, i.e. do not attempt to flip alleles
@@ -63,6 +63,12 @@
 #' If a single value is passed then this action is applied to all outcomes.
 #' But multiple values can be supplied as a vector, each element relating to a different outcome.
 #'
+#' @section Joining your own data to opengwasr's:
+#' Exposure and outcome join by `SNP`. If one side names its variants by rsID and the other by CPRA,
+#' or a CPRA is lower-cased on one side ([format_data()] lower-cases `SNP`), the join would find
+#' nothing, so `harmonise_data()` stops with an error of class `twosamplemr_snp_mismatch`. Put your
+#' own data on GRCh38 CPRAs with [align_data()].
+#'
 #' @export
 #' @return Data frame with harmonised effects and alleles
 harmonise_data <- function(exposure_dat, outcome_dat, action = NULL) {
@@ -71,6 +77,7 @@ harmonise_data <- function(exposure_dat, outcome_dat, action = NULL) {
   stopifnot(all(action %in% 1:3) || auto)
   check_required_columns(exposure_dat, "exposure")
   check_required_columns(outcome_dat, "outcome")
+  check_snp_naming(exposure_dat, outcome_dat)
   res.tab <- merge(outcome_dat, exposure_dat, by = "SNP")
   ncombinations <- length(unique(res.tab$id.outcome))
   if (length(action) == 1) {
@@ -162,7 +169,7 @@ harmonise_data <- function(exposure_dat, outcome_dat, action = NULL) {
   if (inferred > 0) {
     message(
       "Frequency-based strand inference was used for ", inferred, " row", if (inferred > 1) "s" else "",
-      ", which are not on opengwasr's CPRAs. align_data() (opengwas/opengwasr#68) puts your own data on ",
+      ", which are not on opengwasr's CPRAs. align_data() puts your own data on ",
       "GRCh38 CPRAs, so no inference is needed."
     )
   }
@@ -865,4 +872,41 @@ check_required_columns <- function(dat, type = "exposure") {
     )
   }
   return(NULL)
+}
+
+
+# How a data set names its variants: "cpra" (canonical), "cpra_lower" (a CPRA in another case, as
+# format_data() leaves it), "rsid" or NA when it holds nothing to say. By the majority of rows.
+snp_naming <- function(snp) {
+  snp <- snp[!is.na(snp)]
+  if (length(snp) == 0) return(NA_character_)
+  is_cpra <- grepl(cpra_pattern, toupper(snp))
+  if (mean(is_cpra) <= 0.5) return("rsid")
+  if (all(snp[is_cpra] == toupper(snp[is_cpra]))) "cpra" else "cpra_lower"
+}
+
+# A join of rsIDs against CPRAs, or of a CPRA's two cases, finds nothing: refuse instead of returning
+# no rows.
+check_snp_naming <- function(exposure_dat, outcome_dat) {
+  e <- snp_naming(exposure_dat$SNP)
+  o <- snp_naming(outcome_dat$SNP)
+  if (is.na(e) || is.na(o) || e == o) return(invisible())
+  lower <- c(e, o) == "cpra_lower"
+  side <- c("exposure_dat", "outcome_dat")
+  name <- c(cpra = "CPRAs", cpra_lower = "CPRAs in lower case", rsid = "rsIDs")
+  msg <- paste0(
+    "`exposure_dat$SNP` holds ", name[[e]], " and `outcome_dat$SNP` holds ", name[[o]],
+    ", so no row would join. Put your own data on GRCh38 CPRAs, the SNPs of data from opengwasr, with ",
+    "align_data()."
+  )
+  if (any(lower)) {
+    msg <- paste0(
+      msg, " The CPRAs in `", side[lower][1], "` are lower case: format_data() (and so read_exposure_data()) ",
+      "lower-cases `SNP`, and align_data() sets it to the canonical CPRA again."
+    )
+  }
+  stop(structure(
+    class = c("twosamplemr_snp_mismatch", "error", "condition"),
+    list(message = msg, call = NULL, exposure = e, outcome = o)
+  ))
 }
