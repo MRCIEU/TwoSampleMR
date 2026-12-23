@@ -8,8 +8,6 @@ b_id <- "contract:b"
 c_id <- "contract:c"
 cpra_regex <- "^[0-9XYMT]+:[0-9]+:[ACGT]+:[ACGT]+$"
 
-# Variants of the release with an Imputed Association in `contract:a` (32 of the first 300).
-some_cpras <- function(n = 300) example_variants()$cpra[seq_len(n)]
 
 # --- Identity and alleles -------------------------------------------------------------------------
 

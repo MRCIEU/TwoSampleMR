@@ -345,7 +345,7 @@ run_mrmix <- function(dat) {
 name_ld_by_snp <- function(x, ld, src) {
   cpra <- grepl(cpra_pattern, rownames(ld))
   if (!all(cpra)) {
-    return(ld)
+    return(name_plink_ld_by_snp(x, ld))
   }
   at <- match(rownames(ld), dat_cpras(x, src))
   parts <- do.call(rbind, strsplit(rownames(ld), ":", fixed = TRUE))
@@ -356,6 +356,40 @@ name_ld_by_snp <- function(x, ld, src) {
 }
 
 
+# A PLINK Reference's matrix is named `<rsid>_<allele1>_<allele2>` by opengwasr, which matched each
+# variant to the reference by its rsID. This joins on that label (the rsID of `x`, `rsid.exposure` or
+# `rsid.outcome`, else `SNP` itself where that is an rsID) and names the matrix `<SNP>_<allele1>_<allele2>`,
+# keeping opengwasr's alleles; harmonise_ld_dat() aligns them to `x`.
+name_plink_ld_by_snp <- function(x, ld) {
+  parts <- do.call(rbind, strsplit(rownames(ld), "_", fixed = TRUE))
+  rsid <- as.character(x$SNP)
+  for (column in c("rsid.outcome", "rsid.exposure")) {
+    if (column %in% names(x)) rsid <- ifelse(is.na(x[[column]]), rsid, as.character(x[[column]]))
+  }
+  at <- match(parts[, 1], rsid)
+  ld <- ld[!is.na(at), !is.na(at), drop = FALSE]
+  rownames(ld) <- colnames(ld) <- paste(x$SNP[at[!is.na(at)]], parts[!is.na(at), 2], parts[!is.na(at), 3], sep = "_")
+  ld
+}
+
+# What a PLINK Reference is asked for: a data frame of the CPRA and `rsid` of each variant of `x`, which
+# opengwasr matches to the reference by rsID without looking anything up (an LD-only Source has nothing to
+# look up in). Data whose `SNP` are not CPRAs (own rsID data) are asked for by rsID, as they always were.
+plink_variants <- function(x) {
+  snp <- unique(as.character(x$SNP))
+  rsid <- rep(NA_character_, length(snp))
+  for (column in c("rsid.outcome", "rsid.exposure")) {
+    if (column %in% names(x)) {
+      have <- as.character(x[[column]])[match(snp, x$SNP)]
+      rsid <- ifelse(is.na(have), rsid, have)
+    }
+  }
+  if (all(grepl(cpra_pattern, toupper(snp))) && any(!is.na(rsid))) {
+    return(data.frame(cpra = toupper(snp), rsid = rsid, stringsAsFactors = FALSE))
+  }
+  snp
+}
+
 # The LD matrix of the variants of `x` for MendelianRandomization, harmonised to `x`, or NULL if none
 # can be. From an LD Store the pairs it does not hold are set to 0 (by complete_ld(), with a message
 # saying how many); a PLINK Reference's matrix (`bfile`, or the Source's
@@ -364,7 +398,7 @@ ld_for_mr_input <- function(x, pop, bfile, plink_bin, src) {
   message(" - obtaining LD matrix")
   ld_src <- ld_source(src, pop, bfile, plink_bin, ids = NULL)
   plink <- is_plink_source(ld_src)
-  ld <- opengwasr_ld_matrix(ld_src, unique(x$SNP))
+  ld <- opengwasr_ld_matrix(ld_src, if (plink) plink_variants(x) else unique(x$SNP))
   out <- harmonise_ld_dat(x, ld, src)
   if (is.null(out)) {
     return(NULL)

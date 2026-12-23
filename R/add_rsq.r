@@ -96,6 +96,21 @@ add_rsq_one <- function(dat, what = "exposure") {
       }
     }
   }
+  # Output saved before `effective_samplesize` was named has `rsq` but not it: fill it from the inputs.
+  effective <- paste0("effective_samplesize.", what)
+  if (!effective %in% names(dat)) {
+    dat[[effective]] <- dat[[paste0("samplesize.", what)]]
+    if (compareNA(dat[[paste0("units.", what)]][1], "log odds")) {
+      cases <- !is.na(dat[[paste0("ncase.", what)]]) & !is.na(dat[[paste0("ncontrol.", what)]])
+      if (any(cases)) {
+        dat[[effective]] <- NA_real_
+        dat[[effective]][cases] <- effective_n(
+          dat[[paste0("ncase.", what)]][cases],
+          dat[[paste0("ncontrol.", what)]][cases]
+        )
+      }
+    }
+  }
   return(dat)
 }
 

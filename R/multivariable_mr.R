@@ -101,35 +101,38 @@ mv_extract_exposures <- function(
   d <- subset(d, SNP %in% keepsnps)
 
   # Reshape exposures
-  dh1 <- subset(
-    d,
-    id.outcome == id.outcome[1],
-    select = c(
-      SNP,
-      exposure,
-      id.exposure,
-      effect_allele.exposure,
-      other_allele.exposure,
-      eaf.exposure,
-      beta.exposure,
-      se.exposure,
-      pval.exposure
+  # What opengwasr carries (rsID, r2_pred Score, Effective N) goes along, where the data have it.
+  carried <- c("rsid", "r2_pred", "effective_n")
+  dh1 <- d[
+    d$id.outcome == d$id.outcome[1],
+    c(
+      "SNP",
+      "exposure",
+      "id.exposure",
+      "effect_allele.exposure",
+      "other_allele.exposure",
+      "eaf.exposure",
+      "beta.exposure",
+      "se.exposure",
+      "pval.exposure",
+      intersect(paste0(carried, ".exposure"), names(d))
     )
-  )
-  dh2 <- subset(
-    d,
-    select = c(
-      SNP,
-      outcome,
-      id.outcome,
-      effect_allele.outcome,
-      other_allele.outcome,
-      eaf.outcome,
-      beta.outcome,
-      se.outcome,
-      pval.outcome
+  ]
+  dh2 <- d[
+    ,
+    c(
+      "SNP",
+      "outcome",
+      "id.outcome",
+      "effect_allele.outcome",
+      "other_allele.outcome",
+      "eaf.outcome",
+      "beta.outcome",
+      "se.outcome",
+      "pval.outcome",
+      intersect(paste0(carried, ".outcome"), names(d))
     )
-  )
+  ]
   names(dh2) <- gsub("outcome", "exposure", names(dh2))
   dh <- rbind(dh1, dh2)
   return(dh)
@@ -369,35 +372,38 @@ mv_extract_exposures_local <- function(
   d <- subset(d, SNP %in% keepsnps)
 
   # Reshape exposures
-  dh1 <- subset(
-    d,
-    id.outcome == id.outcome[1],
-    select = c(
-      SNP,
-      exposure,
-      id.exposure,
-      effect_allele.exposure,
-      other_allele.exposure,
-      eaf.exposure,
-      beta.exposure,
-      se.exposure,
-      pval.exposure
+  # What opengwasr carries (rsID, r2_pred Score, Effective N) goes along, where the data have it.
+  carried <- c("rsid", "r2_pred", "effective_n")
+  dh1 <- d[
+    d$id.outcome == d$id.outcome[1],
+    c(
+      "SNP",
+      "exposure",
+      "id.exposure",
+      "effect_allele.exposure",
+      "other_allele.exposure",
+      "eaf.exposure",
+      "beta.exposure",
+      "se.exposure",
+      "pval.exposure",
+      intersect(paste0(carried, ".exposure"), names(d))
     )
-  )
-  dh2 <- subset(
-    d,
-    select = c(
-      SNP,
-      outcome,
-      id.outcome,
-      effect_allele.outcome,
-      other_allele.outcome,
-      eaf.outcome,
-      beta.outcome,
-      se.outcome,
-      pval.outcome
+  ]
+  dh2 <- d[
+    ,
+    c(
+      "SNP",
+      "outcome",
+      "id.outcome",
+      "effect_allele.outcome",
+      "other_allele.outcome",
+      "eaf.outcome",
+      "beta.outcome",
+      "se.outcome",
+      "pval.outcome",
+      intersect(paste0(carried, ".outcome"), names(d))
     )
-  )
+  ]
   names(dh2) <- gsub("outcome", "exposure", names(dh2))
   dh <- rbind(dh1, dh2)
   return(dh)

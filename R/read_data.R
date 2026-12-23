@@ -827,17 +827,19 @@ convert_outcome_to_exposure <- function(outcome_dat) {
   # format_data() lower-cases SNP, which would break a CPRA's alleles (`1:601002:G:C`), and the
   # outcome it joins with: SNP keeps the case it had.
   exposure_dat$SNP <- outcome_dat$SNP[match(exposure_dat$SNP, tolower(gsub("[[:space:]]", "", outcome_dat$SNP)))]
-  # What opengwasr carries and format_data() has no slot for: rsID, r2_pred Score and Effective N.
-  for (column in c("rsid", "r2_pred", "effective_n")) {
-    if (paste0(column, ".outcome") %in% names(outcome_dat)) {
-      exposure_dat[[paste0(column, ".exposure")]] <- outcome_dat[[paste0(column, ".outcome")]][match(
-        exposure_dat$SNP,
-        outcome_dat$SNP
-      )]
-    }
-  }
   exposure_dat <- merge(exposure_dat, id, by.x = "exposure", by.y = "outcome")
   exposure_dat <- subset(exposure_dat, select = -c(id.exposure))
   names(exposure_dat)[names(exposure_dat) == "id.outcome"] <- "id.exposure"
+  # What opengwasr carries and format_data() has no slot for: rsID, r2_pred Score and Effective N,
+  # matched by Analysis and SNP (a variant is Imputed in one Analysis and Observed in another).
+  at <- match(
+    paste(exposure_dat$id.exposure, exposure_dat$SNP),
+    paste(outcome_dat$id.outcome, outcome_dat$SNP)
+  )
+  for (column in c("rsid", "r2_pred", "effective_n")) {
+    if (paste0(column, ".outcome") %in% names(outcome_dat)) {
+      exposure_dat[[paste0(column, ".exposure")]] <- outcome_dat[[paste0(column, ".outcome")]][at]
+    }
+  }
   return(exposure_dat)
 }

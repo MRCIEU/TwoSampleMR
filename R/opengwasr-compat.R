@@ -459,46 +459,79 @@ pop_local_refusal <- function(pop) {
   ))
 }
 
-# The CPRA of each row of `dat`, as opengwasr's own rows name it: its `SNP` if that is one, else
-# looked up in the Source's variant tables, from its rsID (`SNP`) or from its GRCh38 `chr` and `pos`,
-# keeping the variant whose alleles are the row's two (in either order); NA where none, or more than
-# one, names the variant. A CPRA needs the reference allele, so it is never made from the alleles.
-dat_cpras <- function(dat, src, type = "exposure") {
+# The CPRA of each row of `dat`, as opengwasr's own rows name it: its `SNP` if that is one, else looked
+# up in the Source's variant tables, from its rsID (`SNP`) or from its GRCh38 `chr` and `pos`, keeping
+# the variant whose alleles are the row's two (in either order); NA where none, or more than one, names
+# the variant. A CPRA needs the reference allele, so it is never made from the alleles alone. Only the
+# rows in `usable` are resolved (`clump_p1` is applied first), and an rsID that was merged into another
+# is looked up by the one opengwasr says it was merged into.
+dat_cpras <- function(dat, src, type = "exposure", usable = rep(TRUE, nrow(dat))) {
   snp <- as.character(dat$SNP)
   cpra <- ifelse(grepl(cpra_pattern, toupper(snp)), toupper(snp), NA_character_)
   column <- function(name) dat[[paste0(name, ".", type)]]
   ea <- toupper(as.character(column("effect_allele")))
   oa <- toupper(as.character(column("other_allele")))
+  if (length(ea) == 0) ea <- rep(NA_character_, nrow(dat))
+  if (length(oa) == 0) oa <- rep(NA_character_, nrow(dat))
   chr <- column("chr")
   pos <- column("pos")
-  pick <- function(found, i, key) {
-    candidates <- found[found[[key[[1]]]] == key[[2]], , drop = FALSE]
-    if (!is.na(ea[i]) && !is.na(oa[i])) {
-      same <- (candidates$alt == ea[i] & candidates$ref == oa[i]) |
-        (candidates$alt == oa[i] & candidates$ref == ea[i])
-      candidates <- candidates[same, , drop = FALSE]
-    }
-    unique(candidates$cpra)
-  }
-  need <- is.na(cpra) & grepl(rsid_pattern, snp, ignore.case = TRUE)
+
+  need <- usable & is.na(cpra) & grepl(rsid_pattern, snp, ignore.case = TRUE)
   if (any(need)) {
-    found <- opengwasr::og_variants_rsid(src, unique(tolower(snp[need])))
-    for (i in which(need)) {
-      got <- pick(found, i, list("rsid", tolower(snp[i])))
-      if (length(got) == 1) cpra[i] <- got
+    asked <- unique(tolower(snp[need]))
+    aliases <- NULL
+    found <- withCallingHandlers(
+      opengwasr::og_variants_rsid(src, asked),
+      opengwasr_rsid_alias = function(m) {
+        aliases <<- rbind(aliases, m$aliases)
+        invokeRestart("muffleMessage")
+      }
+    )
+    key <- tolower(snp[need])
+    if (!is.null(aliases)) {
+      at <- match(key, tolower(aliases$identifier))
+      key[!is.na(at)] <- tolower(aliases$rsid[at[!is.na(at)]])
     }
+    cpra[need] <- resolve_by_key(key, ea[need], oa[need], tolower(found$rsid), found)
   }
-  need <- is.na(cpra) & !is.na(chr) & !is.na(pos)
+
+  need <- usable & is.na(cpra) & !is.na(chr) & !is.na(pos)
   if (any(need)) {
     where <- paste0(sub("^chr", "", as.character(chr)), ":", as.character(pos))
     found <- opengwasr::og_variants_chrpos(src, unique(where[need]))
-    found$where <- paste0(found$chromosome, ":", found$position)
-    for (i in which(need)) {
-      got <- pick(found, i, list("where", where[i]))
-      if (length(got) == 1) cpra[i] <- got
+    # An empty lookup is legitimate: none of the positions is in the Source, so none can be named.
+    if (nrow(found) > 0) {
+      cpra[need] <- resolve_by_key(
+        where[need], ea[need], oa[need], paste0(found$chromosome, ":", found$position), found
+      )
     }
   }
   cpra
+}
+
+# The CPRA each key names, given `found` (opengwasr's rows, with `cpra`, `ref` and `alt`) and `found_key`,
+# the key of each of its rows: the one CPRA among those at the key whose alleles are the row's two, in
+# either order (or, with no alleles to tell them apart, the only one there is); NA where there is none or
+# several. A keyed join: every row is looked up in `found` once, never scanned for.
+resolve_by_key <- function(key, ea, oa, found_key, found) {
+  at <- split(seq_along(found_key), found_key)[unique(key)]
+  n <- lengths(at)[match(key, names(at))]
+  n[is.na(n)] <- 0L
+  n <- as.integer(n)
+  pair_row <- rep.int(seq_along(key), n)
+  pair_found <- unlist(at[match(key, names(at))], use.names = FALSE)
+  if (length(pair_row) == 0) {
+    return(rep(NA_character_, length(key)))
+  }
+  alleles <- is.na(ea[pair_row]) | is.na(oa[pair_row]) |
+    (found$alt[pair_found] == ea[pair_row] & found$ref[pair_found] == oa[pair_row]) |
+    (found$alt[pair_found] == oa[pair_row] & found$ref[pair_found] == ea[pair_row])
+  pairs <- unique(data.frame(row = pair_row[alleles], cpra = found$cpra[pair_found[alleles]], stringsAsFactors = FALSE))
+  out <- rep(NA_character_, length(key))
+  distinct <- tabulate(pairs$row, nbins = length(key))
+  one <- pairs[distinct[pairs$row] == 1, , drop = FALSE]
+  out[one$row] <- one$cpra
+  out
 }
 
 # `dat` clumped by opengwasr with the LD Source `ld_src` (ld_source()): the rows of its index
@@ -534,20 +567,22 @@ opengwasr_clump <- function(ld_src, dat, pval_column, p1, r2, kb, from_bfile, by
   }
   # A PLINK Reference is matched by rsID, so no CPRA is looked up: a row's own, if its SNP is one.
   plink <- is_plink_source(ld_src)
+  inrange <- p <= p1
   if (plink) {
     cpra <- ifelse(grepl(cpra_pattern, toupper(snp)), toupper(snp), paste0("1:", seq_len(nrow(dat)), ":A:C"))
   } else {
-    cpra <- dat_cpras(dat, ld_src)
+    cpra <- dat_cpras(dat, ld_src, usable = inrange)
   }
-  usable <- !is.na(cpra) & p <= p1
-  if (!plink && any(is.na(cpra))) {
+  usable <- !is.na(cpra) & inrange
+  unnamed <- inrange & is.na(cpra)
+  if (!plink && any(unnamed)) {
     message(
-      sum(is.na(cpra)),
+      sum(unnamed),
       " variant(s) could not be given a CPRA (they need a `SNP` that is a CPRA or an rsID that ",
       "names one variant, or GRCh38 `chr` and `pos` and alleles that do), so they are left out of ",
       "the clumping: ",
-      paste(utils::head(dat$SNP[is.na(cpra)], 5), collapse = ", "),
-      if (sum(is.na(cpra)) > 5) ", ..."
+      paste(utils::head(dat$SNP[unnamed], 5), collapse = ", "),
+      if (sum(unnamed) > 5) ", ..."
     )
   }
   d <- data.frame(
@@ -557,7 +592,10 @@ opengwasr_clump <- function(ld_src, dat, pval_column, p1, r2, kb, from_bfile, by
     row = which(usable),
     stringsAsFactors = FALSE
   )
-  if (plink || any(!is.na(rsid))) {
+  # `rsid` only where it has real values: opengwasr takes a column that is there as the rsID of every
+  # row, and leaves out a row with none, where it would otherwise look the rsID up from the CPRA. An
+  # LD-only PLINK Source has nothing to look up in, so it gets what there is.
+  if (from_bfile || (plink && any(!is.na(rsid[usable])) && !anyNA(rsid[usable]))) {
     d$rsid <- rsid[usable]
   }
   out <- opengwasr::og_clump(ld_src, d, r2 = r2, kb = kb, by_analysis = by_analysis)

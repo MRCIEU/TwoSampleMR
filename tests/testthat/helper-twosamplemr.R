@@ -300,3 +300,18 @@ api_source <- function(ld = NULL) {
 # (an API Source's `ld` as it was given, a Local Source's PLINK Reference), else (NULL) each
 # Analysis's Assigned Ancestry.
 ld_used <- function(src) fake_og_ld_resource(src)
+
+# Variants of the release with an Imputed Association in `contract:a` (32 of the first 300).
+some_cpras <- function(n = 300) example_variants()$cpra[seq_len(n)]
+read_bim_rsids <- function() utils::read.table(paste0(example_bfile(), ".bim"), stringsAsFactors = FALSE)$V2
+real_og_clump <- opengwasr::og_clump
+
+# BMI (per SD) instruments and their coronary artery disease (log odds) Associations, 4 of them
+# Imputed, put through harmonise_data() and mr().
+bmi_cad <- function() {
+  local_fake_opengwasr(env = parent.frame())
+  exp_dat <- extract_instruments("ukb-b-19953")
+  out_dat <- suppressMessages(extract_outcome_data(exp_dat$SNP, "ebi-a-GCST003116"))
+  list(exp = exp_dat, out = out_dat)
+}
+
