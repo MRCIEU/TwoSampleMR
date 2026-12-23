@@ -200,7 +200,14 @@ exposure_dat <- read_exposure_data(
   align_data()
 ```
 
-The alignment is done by opengwasr's `og_cpra()` and `og_flip()`: through the OpenGWAS API, or offline with a Byte Genome file (`align_data(exposure_dat, genome = "grch38.bytes")`). `SNP` becomes the CPRA, the rsID moves to `rsid.exposure`, rows whose effect allele is REF have their `beta` and `eaf` re-signed and their alleles swapped, and rows that can't be aligned are dropped, with a message counting them by reason. Outcome data from `read_outcome_data()` work the same way.
+Then extract the outcome for the aligned CPRAs and harmonise, as for any exposure (the rows are treated as action 1, with no strand inference):
+
+```{r, eval=FALSE}
+outcome_dat <- extract_outcome_data(exposure_dat$SNP, "ebi-a-GCST003116")
+dat <- harmonise_data(exposure_dat, outcome_dat)
+```
+
+The alignment is done by opengwasr's `og_cpra()` and `og_flip()`: through the OpenGWAS API, or offline with a Byte Genome file (`align_data(exposure_dat, genome = "grch38.bytes")`). `SNP` becomes the CPRA, the rsID moves to `rsid.exposure`, rows whose effect allele is REF have their `beta` and `eaf` re-signed and their alleles swapped, and rows that can't be aligned are dropped, with a message counting them by reason (so are repeats of the same CPRA within an exposure, the first being kept). Outcome data from `read_outcome_data()` work the same way.
 
 ## Obtaining instruments from existing catalogues
 

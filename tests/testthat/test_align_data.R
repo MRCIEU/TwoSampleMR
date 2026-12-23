@@ -32,25 +32,6 @@ format_user <- function(x = user_table(), type = "exposure", snp = "rsid") {
   ))
 }
 
-# Recorded answers of ogquery's alignment of user_table(), standing in for the API: the Data API's
-# fake `/align` is internal to opengwasr's tests, so TwoSampleMR's tests replace og_cpra() at the
-# boundary, as for the other opengwasr calls, and check what it was asked.
-real_og_cpra <- opengwasr::og_cpra
-local_api_cpra <- function(env = parent.frame()) {
-  state <- new.env()
-  testthat::local_mocked_bindings(
-    og_cpra = function(data, chr = "chr", pos = "pos", a1 = "a1", a2 = "a2", ref = NULL, genome = NULL) {
-      state$genome <- genome
-      state$data <- data
-      state$call <- "og_cpra"
-      real_og_cpra(data, genome = genome_path())
-    },
-    .package = "opengwasr",
-    .env = env
-  )
-  state
-}
-
 test_that("align_data() offline: CPRA SNP, rsid moved, ALT effects, unaligned rows dropped with counts", {
   skip_if_no_local()
   x <- user_table()
@@ -92,17 +73,6 @@ test_that("align_data() takes outcome data", {
   expect_equal(got$rsid.outcome, x$rsid[-7])
   expect_equal(got$beta.outcome, ifelse(c(FALSE, FALSE, FALSE, TRUE, TRUE, TRUE, FALSE), -x$beta[-7], x$beta[-7]))
   expect_false("rsid.exposure" %in% names(got))
-})
-
-test_that("align_data() through the API default sends no genome, and gives the same answer", {
-  skip_if_no_local()
-  state <- local_api_cpra()
-  dat <- format_user()
-  got <- suppressMessages(align_data(dat))
-  expect_null(state$genome)
-  expect_equal(state$call, "og_cpra")
-  expect_equal(names(state$data), c("chr", "pos", "a1", "a2"))
-  expect_equal(got, suppressMessages(align_data(dat, genome = genome_path())))
 })
 
 test_that("align_data() sets a CPRA SNP that format_data() lower-cased to canonical, keeping rsid NA", {
@@ -192,4 +162,185 @@ test_that("harmonise_data() refuses a CPRA that format_data() lower-cased, and s
   # both lower case is the same naming, and joins as before
   cpra_out$SNP <- tolower(cpra_out$SNP)
   expect_no_error(suppressMessages(harmonise_data(lower, cpra_out)))
+})
+
+
+# --- Round 1 fixes --------------------------------------------------------------------------------
+
+# Exposure or outcome data built directly (not through format_data(), which drops what we want to
+# test): one row per element, `id` the id.<type>.
+rows_data <- function(snp, chr, pos, ea, oa, beta = 0.1, eaf = 0.3, type = "exposure", id = "x", ...) {
+  n <- length(snp)
+  out <- data.frame(SNP = snp, stringsAsFactors = FALSE)
+  out[[paste0("beta.", type)]] <- rep_len(beta, n)
+  out[[paste0("se.", type)]] <- 0.05
+  out[[paste0("eaf.", type)]] <- rep_len(eaf, n)
+  out[[paste0("effect_allele.", type)]] <- ea
+  out[[paste0("other_allele.", type)]] <- oa
+  out[[paste0("chr.", type)]] <- chr
+  out[[paste0("pos.", type)]] <- pos
+  out[[paste0("id.", type)]] <- id
+  out[[type]] <- "trait"
+  extra <- list(...)
+  for (nm in names(extra)) out[[paste0(nm, ".", type)]] <- extra[[nm]]
+  out
+}
+
+test_that("the same variant under an rsID and under a CPRA keeps one row per exposure, the first", {
+  skip_if_no_local()
+  v <- example_variants()
+  v <- v[!is.na(v$rsid) & nchar(v$ref) == 1 & nchar(v$alt) == 1, ][1:4, ]
+  dat <- rows_data(
+    snp = c(v$rsid[1], tolower(v$cpra[1]), v$rsid[2], v$rsid[3], v$rsid[4]),
+    chr = v[[1]][c(1, 1, 2, 3, 4)], pos = as.integer(v$position[c(1, 1, 2, 3, 4)]),
+    ea = v$alt[c(1, 1, 2, 3, 4)], oa = v$ref[c(1, 1, 2, 3, 4)],
+    beta = c(0.1, 0.9, 0.2, 0.3, 0.4)
+  )
+  msgs <- testthat::capture_messages(got <- align_data(dat, genome = genome_path()))
+  expect_equal(got$SNP, v$cpra)
+  expect_equal(got$beta.exposure, c(0.1, 0.2, 0.3, 0.4))  # the first of the pair
+  expect_equal(got$rsid.exposure, v$rsid)
+  expect_match(msgs, "1 row.*same CPRA|duplicate", all = FALSE)
+  # another exposure's row for the same variant is not a duplicate
+  dat2 <- rbind(dat[1, ], transform(dat[1, ], id.exposure = "y"))
+  expect_equal(nrow(suppressMessages(align_data(dat2, genome = genome_path()))), 2)
+  # the workflow: three instruments, not four
+  out <- suppressMessages(extract_outcome_data(got$SNP[1:3], a_id, src = example_local()))
+  one <- suppressMessages(align_data(dat[1:4, ], genome = genome_path()))
+  expect_equal(nrow(suppressMessages(harmonise_data(one, out))), 3)
+})
+
+test_that("an outcome's duplicates are dropped within its id.outcome", {
+  skip_if_no_local()
+  v <- example_variants()
+  v <- v[!is.na(v$rsid) & nchar(v$ref) == 1 & nchar(v$alt) == 1, ][1:2, ]
+  dat <- rows_data(c(v$rsid[1], v$rsid[1], v$rsid[2]), v[[1]][c(1, 1, 2)], as.integer(v$position[c(1, 1, 2)]),
+                   v$alt[c(1, 1, 2)], v$ref[c(1, 1, 2)], type = "outcome")
+  expect_equal(nrow(suppressMessages(align_data(dat, genome = genome_path()))), 2)
+})
+
+test_that("harmonise_data() refuses on a naming mismatch only when nothing joins", {
+  skip_if_no_local()
+  v <- example_variants()
+  v <- v[!is.na(v$rsid) & nchar(v$ref) == 1 & nchar(v$alt) == 1, ][1:3, ]
+  out <- suppressMessages(extract_outcome_data(v$cpra, a_id, src = example_local()))
+  mk <- function(snp) rows_data(snp, "1", 1L, v$alt, v$ref, beta = c(0.1, 0.2, 0.3), eaf = 0.3)
+  # one aligned row among rsIDs: its exact match harmonises
+  mixed <- mk(c(v$cpra[1], v$rsid[2], v$rsid[3]))
+  got <- suppressMessages(harmonise_data(mixed, out))
+  expect_equal(got$SNP, v$cpra[1])
+  # everything rsID against everything CPRA: nothing joins, and it says why
+  expect_error(harmonise_data(mk(v$rsid), out), class = "twosamplemr_snp_mismatch")
+  # coordinate keys and custom labels are neither: no refusal, no rows, as at base
+  for (label in list(c("1:600001", "1:600251", "1:601002"), c("a", "b", "c"))) {
+    expect_no_error(got <- suppressMessages(harmonise_data(mk(label), out)))
+    expect_equal(nrow(got), 0)
+  }
+  # two rsID-keyed tables are unchanged
+  rs_out <- out
+  rs_out$SNP <- rs_out$rsid.outcome
+  rs_out <- rs_out[!is.na(rs_out$SNP), ]
+  got <- suppressMessages(harmonise_data(mk(v$rsid), rs_out))
+  expect_gt(nrow(got), 0)
+})
+
+test_that("indels already keyed by CPRA keep their declared REF", {
+  skip_if_no_local()
+  v <- example_variants()
+  v <- v[v$cpra %in% c("1:612513:T:TGATCGATCGAA", "1:630531:C:CGATCGATCGATA", "1:651552:A:AGATCGATCGATCG", "1:690591:CATG:C"), ]
+  expect_equal(nrow(v), 4)
+  x <- data.frame(snp = v$cpra, beta = 0.1, se = 0.05, eaf = 0.3, ea = v$alt, oa = v$ref, chr = v[[1]],
+                  pos = as.integer(v$position), pval = 1e-8)
+  dat <- suppressMessages(format_data(x, snp_col = "snp", beta_col = "beta", se_col = "se", eaf_col = "eaf",
+                                     effect_allele_col = "ea", other_allele_col = "oa", chr_col = "chr", pos_col = "pos"))
+  expect_equal(nrow(dat), 4)
+  got <- align_data(dat, genome = genome_path())
+  expect_equal(sort(got$SNP), sort(v$cpra))
+  out <- suppressMessages(extract_outcome_data(got$SNP, a_id, src = example_local()))
+  expect_equal(nrow(suppressMessages(harmonise_data(got, out))), 4)
+})
+
+test_that("z follows beta when a REF-coded row is re-signed", {
+  skip_if_no_local()
+  v <- example_variants()
+  v <- v[!is.na(v$rsid) & nchar(v$ref) == 1 & nchar(v$alt) == 1, ][1:2, ]
+  dat <- rows_data(v$rsid, v[[1]], as.integer(v$position), c(v$alt[1], v$ref[2]), c(v$ref[1], v$alt[2]),
+                   beta = 0.1, z = 2)
+  got <- suppressMessages(align_data(dat, genome = genome_path()))
+  expect_equal(got$beta.exposure, c(0.1, -0.1))
+  expect_equal(got$z.exposure, c(2, -2))
+  out <- rows_data(v$rsid, v[[1]], as.integer(v$position), c(v$alt[1], v$ref[2]), c(v$ref[1], v$alt[2]),
+                   beta = 0.1, z = 2, type = "outcome")
+  got <- suppressMessages(align_data(out, genome = genome_path()))
+  expect_equal(got$z.outcome, c(2, -2))
+})
+
+test_that("rows missing chr, pos or an allele: dropped and counted, on a Byte Genome by status", {
+  skip_if_no_local()
+  v <- example_variants()
+  v <- v[!is.na(v$rsid) & nchar(v$ref) == 1 & nchar(v$alt) == 1, ][1:4, ]
+  dat <- rows_data(v$rsid, v[[1]], as.integer(v$position), v$alt, v$ref)
+  dat$pos.exposure[2] <- NA
+  dat$other_allele.exposure[3] <- NA
+  msgs <- testthat::capture_messages(got <- align_data(dat, genome = genome_path()))
+  expect_equal(got$SNP, v$cpra[c(1, 4)])
+  expect_match(msgs, "2 of 4 rows could not be aligned", all = FALSE)
+  expect_match(msgs, "position_missing", all = FALSE)
+  expect_match(msgs, "invalid_allele", all = FALSE)
+})
+
+# --- Through opengwasr's fake Data API (vendored in fixtures/opengwasr-fake), nothing mocked -------
+
+# The fake answers opengwasr's recorded align table: rows 1 and 3 align (the second needs
+# re-signing), 6 is an allele_not_reference and 8 is off_sequence.
+fake_rows <- function(type = "exposure", extra = NULL) {
+  t <- fake_align_rows()$table
+  t <- t[c(1, 3, 6, 8), ]
+  d <- rows_data(paste0("rs", 1:4), t$chr, t$pos, t$a1, t$a2, beta = t$beta, eaf = t$eaf, type = type)
+  d
+}
+
+test_that("align_data() through the fake /api/align: kept, flipped and dropped rows, exposure", {
+  fake <- local_fake_api()
+  want <- fake_align_rows()$expected[c(1, 3), ]
+  dat <- fake_rows("exposure")
+  msgs <- testthat::capture_messages(got <- with_fake_api(fake, align_data(dat)))
+  expect_equal(got$SNP, want$cpra)
+  expect_equal(got$rsid.exposure, c("rs1", "rs2"))
+  expect_equal(got$effect_allele.exposure, want$alt)
+  expect_equal(got$other_allele.exposure, want$ref)
+  expect_equal(got$beta.exposure, c(0.45, 0.12))      # row 3 was REF-coded: -(-0.12)
+  expect_equal(got$eaf.exposure, c(0.66, 1 - 0.86))
+  expect_match(msgs, "2 of 4 rows could not be aligned", all = FALSE)
+  expect_match(msgs, "allele_not_reference", all = FALSE)
+  expect_match(msgs, "off_sequence", all = FALSE)
+})
+
+test_that("align_data() through the fake /api/align: outcome data", {
+  fake <- local_fake_api()
+  want <- fake_align_rows()$expected[c(1, 3), ]
+  got <- suppressMessages(with_fake_api(fake, align_data(fake_rows("outcome"))))
+  expect_equal(got$SNP, want$cpra)
+  expect_equal(got$rsid.outcome, c("rs1", "rs2"))
+  expect_equal(got$beta.outcome, c(0.45, 0.12))
+})
+
+test_that("on the API path rows missing chr, pos or an allele are set aside and counted, naming the cause", {
+  fake <- local_fake_api()
+  dat <- fake_rows("exposure")
+  dat$pos.exposure[3] <- NA
+  dat$other_allele.exposure[4] <- NA
+  extra <- dat[1, ]
+  extra$chr.exposure <- NA
+  extra$SNP <- "rs9"
+  dat <- rbind(dat, extra)
+  msgs <- testthat::capture_messages(got <- with_fake_api(fake, align_data(dat)))
+  expect_equal(nrow(got), 2)
+  expect_match(msgs, "3 of 5 rows could not be aligned", all = FALSE)
+  expect_match(msgs, "3 missing a required field; the Data API refuses them (ogdb-api#312)", fixed = TRUE, all = FALSE)
+  # outcome data too
+  dat <- fake_rows("outcome")
+  dat$other_allele.outcome[2] <- NA
+  got <- suppressMessages(with_fake_api(fake, align_data(dat)))
+  expect_equal(nrow(got), 1)
 })

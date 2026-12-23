@@ -37,7 +37,13 @@ none), the columns opengwasr's own data carry. Aligned on both sides, rows are t
 \code{\link[=harmonise_data]{harmonise_data()}}'s default (\code{action = NULL}) as action 1, with no strand inference.
 
 Rows that can't be aligned (for instance an allele that isn't the reference's or an off-sequence
-position) are dropped, with a message counting them by reason.
+position) are dropped, with a message counting them by reason. Through the API (\code{genome = NULL}) rows
+missing \code{chr}, \code{pos} or an allele are set aside first and counted with them, because the Data API
+refuses a whole request that holds one (ogdb-api#312); a Byte Genome gives them a status instead.
+If the same CPRA arrives under more than one \code{SNP} (an rsID and a CPRA, say) within an exposure
+(\code{id.exposure}) or outcome, the first row is kept and the message says how many were dropped. A
+\code{SNP} that is already a CPRA declares its REF to opengwasr, which indels need, and \code{z}, where
+present, is re-signed with \code{beta}.
 }
 \examples{
 \dontrun{

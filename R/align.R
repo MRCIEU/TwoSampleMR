@@ -20,7 +20,13 @@
 #' [harmonise_data()]'s default (`action = NULL`) as action 1, with no strand inference.
 #'
 #' Rows that can't be aligned (for instance an allele that isn't the reference's or an off-sequence
-#' position) are dropped, with a message counting them by reason.
+#' position) are dropped, with a message counting them by reason. Through the API (`genome = NULL`) rows
+#' missing `chr`, `pos` or an allele are set aside first and counted with them, because the Data API
+#' refuses a whole request that holds one (ogdb-api#312); a Byte Genome gives them a status instead.
+#' If the same CPRA arrives under more than one `SNP` (an rsID and a CPRA, say) within an exposure
+#' (`id.exposure`) or outcome, the first row is kept and the message says how many were dropped. A
+#' `SNP` that is already a CPRA declares its REF to opengwasr, which indels need, and `z`, where
+#' present, is re-signed with `beta`.
 #'
 #' @param dat Exposure or outcome data with `chr` and `pos` columns.
 #' @param genome `NULL` (the default) aligns through the OpenGWAS API, with the credentials of
@@ -63,52 +69,93 @@ align_data <- function(dat, genome = NULL) {
 
   pos <- dat[[col("pos")]]
   if (is.character(pos) || is.factor(pos)) pos <- suppressWarnings(as.numeric(as.character(pos)))
-  # opengwasr's table: only what it aligns on, so nothing of `dat` can clash with its columns.
+  snp <- as.character(dat$SNP)
+  has_cpra <- grepl(cpra_pattern, toupper(snp))
+  # opengwasr's table: only what it aligns on, so nothing of `dat` can clash with its columns. A SNP
+  # that is already a CPRA declares its REF, which an indel's alleles alone don't say.
   table <- data.frame(
     chr = as.character(dat[[col("chr")]]),
     pos = pos,
     a1 = as.character(dat[[alleles[1]]]),
     a2 = as.character(dat[[alleles[2]]]),
+    declared_ref = ifelse(has_cpra, vapply(strsplit(toupper(snp), ":", fixed = TRUE), `[`, "", 3), NA_character_),
     stringsAsFactors = FALSE
   )
+  # Through the API a request holding a null field is refused whole (ogdb-api#312, and a missing
+  # position is refused by opengwasr before the request, #316): set those rows aside. A Byte Genome
+  # answers each such row with a status.
+  usable <- rep(TRUE, nrow(table))
+  n_missing <- 0L
+  if (is.null(genome)) {
+    usable <- stats::complete.cases(table[c("chr", "pos", "a1", "a2")])
+    n_missing <- sum(!usable)
+  }
   # opengwasr warns once about unaligned rows, by status; the message below is that count.
   counts <- NULL
-  found <- withCallingHandlers(
-    opengwasr::og_cpra(table, genome = genome),
-    opengwasr_cpra_unaligned = function(w) {
-      counts <<- w$counts
-      invokeRestart("muffleWarning")
-    }
-  )
+  found <- NULL
+  if (any(usable)) {
+    found <- withCallingHandlers(
+      opengwasr::og_cpra(table[usable, , drop = FALSE], ref = "declared_ref", genome = genome),
+      opengwasr_cpra_unaligned = function(w) {
+        counts <<- w$counts
+        invokeRestart("muffleWarning")
+      }
+    )
+  }
+  cpra <- rep(NA_character_, nrow(dat))
+  effect_is_alt <- rep(NA, nrow(dat))
+  if (!is.null(found)) {
+    cpra[usable] <- found$cpra
+    effect_is_alt[usable] <- found$effect_is_alt
+  }
 
   beta <- col("beta")
   eaf <- col("eaf")
+  z <- col("z")
   flipped <- opengwasr::og_flip(
     dat,
-    flip = !is.na(found$effect_is_alt) & !found$effect_is_alt,
+    flip = !is.na(effect_is_alt) & !effect_is_alt,
     beta = if (beta %in% names(dat)) beta,
+    z = if (z %in% names(dat)) z,
     eaf = if (eaf %in% names(dat)) eaf,
     a1 = alleles[1],
     a2 = alleles[2]
   )
 
-  snp <- as.character(dat$SNP)
-  has_cpra <- grepl(cpra_pattern, toupper(snp))
   rsid <- col("rsid")
   old_rsid <- if (rsid %in% names(dat)) as.character(dat[[rsid]]) else rep(NA_character_, nrow(dat))
   # an rsID that was in `SNP` moves to the rsid column; a CPRA there is replaced by the canonical one
   moved <- !is.na(snp) & !has_cpra
   flipped[[rsid]] <- ifelse(is.na(old_rsid) & moved, snp, old_rsid)
-  flipped$SNP <- found$cpra
+  flipped$SNP <- cpra
 
-  aligned <- !is.na(found$cpra)
+  aligned <- !is.na(cpra)
   if (!all(aligned)) {
+    reasons <- paste0(counts, " ", names(counts))
+    if (n_missing > 0) {
+      reasons <- c(
+        paste0(n_missing, " missing a required field; the Data API refuses them (ogdb-api#312)"),
+        reasons
+      )
+    }
     message(
       sum(!aligned), " of ", nrow(dat), " rows could not be aligned to GRCh38 CPRAs and were dropped: ",
-      paste0(counts[names(counts)], " ", names(counts), collapse = ", "), "."
+      paste(reasons, collapse = ", "), "."
     )
   }
   out <- flipped[aligned, , drop = FALSE]
+  # The same variant under an rsID and under a CPRA is one CPRA now: keep the first, within each
+  # exposure or outcome.
+  id <- col("id")
+  key <- paste(if (id %in% names(out)) out[[id]] else "", out$SNP, sep = "\r")
+  duplicated_cpra <- duplicated(key)
+  if (any(duplicated_cpra)) {
+    message(
+      "Dropped ", sum(duplicated_cpra), " duplicate row", if (sum(duplicated_cpra) > 1) "s" else "",
+      ": the same CPRA arrived under another SNP within the same `", id, "`. The first was kept."
+    )
+    out <- out[!duplicated_cpra, , drop = FALSE]
+  }
   rownames(out) <- NULL
   out
 }

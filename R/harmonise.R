@@ -64,9 +64,9 @@
 #' But multiple values can be supplied as a vector, each element relating to a different outcome.
 #'
 #' @section Joining your own data to opengwasr's:
-#' Exposure and outcome join by `SNP`. If one side names its variants by rsID and the other by CPRA,
-#' or a CPRA is lower-cased on one side ([format_data()] lower-cases `SNP`), the join would find
-#' nothing, so `harmonise_data()` stops with an error of class `twosamplemr_snp_mismatch`. Put your
+#' Exposure and outcome join by `SNP`. If no row joins, and one side names its variants by rsID and the
+#' other by CPRA, or a CPRA is lower-cased on one side ([format_data()] lower-cases `SNP`),
+#' `harmonise_data()` stops with an error of class `twosamplemr_snp_mismatch`. Put your
 #' own data on GRCh38 CPRAs with [align_data()].
 #'
 #' @export
@@ -77,8 +77,8 @@ harmonise_data <- function(exposure_dat, outcome_dat, action = NULL) {
   stopifnot(all(action %in% 1:3) || auto)
   check_required_columns(exposure_dat, "exposure")
   check_required_columns(outcome_dat, "outcome")
-  check_snp_naming(exposure_dat, outcome_dat)
   res.tab <- merge(outcome_dat, exposure_dat, by = "SNP")
+  if (nrow(res.tab) == 0) check_snp_naming(exposure_dat, outcome_dat)
   ncombinations <- length(unique(res.tab$id.outcome))
   if (length(action) == 1) {
     action <- rep(action, ncombinations)
@@ -875,22 +875,25 @@ check_required_columns <- function(dat, type = "exposure") {
 }
 
 
-# How a data set names its variants: "cpra" (canonical), "cpra_lower" (a CPRA in another case, as
-# format_data() leaves it), "rsid" or NA when it holds nothing to say. By the majority of rows.
+# How a data set names its variants, by the majority of its rows: "rsid", "cpra" (canonical),
+# "cpra_lower" (a CPRA in another case, as format_data() leaves it), or "other" (coordinates, custom
+# labels) and NA when it holds nothing to say.
 snp_naming <- function(snp) {
   snp <- snp[!is.na(snp)]
   if (length(snp) == 0) return(NA_character_)
+  if (mean(grepl(rsid_pattern, snp, ignore.case = TRUE)) > 0.5) return("rsid")
   is_cpra <- grepl(cpra_pattern, toupper(snp))
-  if (mean(is_cpra) <= 0.5) return("rsid")
+  if (mean(is_cpra) <= 0.5) return("other")
   if (all(snp[is_cpra] == toupper(snp[is_cpra]))) "cpra" else "cpra_lower"
 }
 
-# A join of rsIDs against CPRAs, or of a CPRA's two cases, finds nothing: refuse instead of returning
-# no rows.
+# Called when the exact join finds nothing: if the two sides name variants differently (rsIDs
+# against CPRAs, or a CPRA's two cases), say so instead of returning no rows.
 check_snp_naming <- function(exposure_dat, outcome_dat) {
   e <- snp_naming(exposure_dat$SNP)
   o <- snp_naming(outcome_dat$SNP)
-  if (is.na(e) || is.na(o) || e == o) return(invisible())
+  if (is.na(e) || is.na(o)) return(invisible())
+  if (e == "other" || o == "other" || e == o) return(invisible())
   lower <- c(e, o) == "cpra_lower"
   side <- c("exposure_dat", "outcome_dat")
   name <- c(cpra = "CPRAs", cpra_lower = "CPRAs in lower case", rsid = "rsIDs")

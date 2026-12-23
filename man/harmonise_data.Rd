@@ -80,9 +80,9 @@ on \code{r2_pred.outcome} yourself if you want to.
 }
 \section{Joining your own data to opengwasr's}{
 
-Exposure and outcome join by \code{SNP}. If one side names its variants by rsID and the other by CPRA,
-or a CPRA is lower-cased on one side (\code{\link[=format_data]{format_data()}} lower-cases \code{SNP}), the join would find
-nothing, so \code{harmonise_data()} stops with an error of class \code{twosamplemr_snp_mismatch}. Put your
+Exposure and outcome join by \code{SNP}. If no row joins, and one side names its variants by rsID and the
+other by CPRA, or a CPRA is lower-cased on one side (\code{\link[=format_data]{format_data()}} lower-cases \code{SNP}),
+\code{harmonise_data()} stops with an error of class \code{twosamplemr_snp_mismatch}. Put your
 own data on GRCh38 CPRAs with \code{\link[=align_data]{align_data()}}.
 }
 
