@@ -7,8 +7,13 @@ test_that("harmonise_data() carries each outcome Association's status and says h
   expect_true("association_status.outcome" %in% names(h))
   expect_equal(sum(h$association_status.outcome == "imputed"), 4)
   expect_equal(sum(h$mr_keep & h$association_status.outcome == "imputed"), 4)
+  # Default (auto) is action 1 for opengwasr rows: the 2 ambiguous palindromes that action 2 drops are kept.
   expect_message(
     harmonise_data(d$exp, d$out),
+    "4 of 17 outcome Associations used for MR"
+  )
+  expect_message(
+    harmonise_data(d$exp, d$out, action = 2),
     "4 of 15 outcome Associations used for MR"
   )
 })
@@ -89,12 +94,15 @@ test_that("mr() on opengwasr data gives the per-SD estimate worked out by hand",
   ivw <- suppressMessages(mr(h, method_list = "mr_ivw"))
   b <- sum(bx * by / sy^2) / sum(bx^2 / sy^2)
   residual_se <- sqrt(sum((by - b * bx)^2 / sy^2) / (length(bx) - 1))
-  expect_equal(ivw$nsnp, 15)
+  expect_equal(ivw$nsnp, 17) # auto is action 1 here, which keeps 2 palindromes that action 2 drops
   expect_equal(ivw$b, b, tolerance = 1e-9)
   expect_equal(ivw$se, 1 / sqrt(sum(bx^2 / sy^2)) * max(1, residual_se), tolerance = 1e-9)
   # The same numbers, as mr() gave them before the switch to opengwasr on these data.
-  expect_equal(ivw$b, 0.5359352949, tolerance = 1e-8)
-  expect_equal(ivw$se, 0.08094567703, tolerance = 1e-8)
+  # They were got with action 2, which is explicit now.
+  ivw2 <- suppressMessages(mr(suppressMessages(harmonise_data(d$exp, d$out, action = 2)), method_list = "mr_ivw"))
+  expect_equal(ivw2$nsnp, 15)
+  expect_equal(ivw2$b, 0.5359352949, tolerance = 1e-8)
+  expect_equal(ivw2$se, 0.08094567703, tolerance = 1e-8)
 })
 
 test_that("add_rsq() and steiger_filtering() leave opengwasr's effective_n alone and use effective_samplesize", {

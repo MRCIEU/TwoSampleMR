@@ -4,18 +4,28 @@
 \alias{harmonise_data}
 \title{Harmonise the alleles and effects between the exposure and outcome}
 \usage{
-harmonise_data(exposure_dat, outcome_dat, action = 2)
+harmonise_data(exposure_dat, outcome_dat, action = NULL)
 }
 \arguments{
 \item{exposure_dat}{Output from \code{\link[=read_exposure_data]{read_exposure_data()}}.}
 
 \item{outcome_dat}{Output from \code{\link[=extract_outcome_data]{extract_outcome_data()}}.}
 
-\item{action}{Level of strictness in dealing with SNPs.
+\item{action}{Level of strictness in dealing with SNPs. The default, \code{NULL}, is "auto": each row is
+harmonised with the action that suits it, which is recorded in the \code{action} column of the result.
 \itemize{
+\item \code{action = NULL} (auto): rows from opengwasr on both sides (\code{SNP} is a CPRA on both, \code{rsid.exposure}
+and \code{rsid.outcome} are present, and the effect allele is the same) get action 1. opengwasr's
+variants are named on GRCh38's forward strand and its effects are all for ALT, so such rows are
+already aligned, and inferring a strand from allele frequencies could only flip an effect that is
+right. Every other row gets action 2, as before, and one message says how many rows needed
+frequency-based strand inference. For your own data, \code{\link[=align_data]{align_data()}} (opengwas/opengwasr#68) puts it
+on GRCh38 CPRAs, so no inference is needed. To have action 2 for every row, as in earlier versions,
+pass \code{action = 2}.
 \item \code{action = 1}: Assume all alleles are coded on the forward strand, i.e. do not attempt to flip alleles
-\item \code{action = 2}: Try to infer positive strand alleles, using allele frequencies for palindromes (default, conservative);
+\item \code{action = 2}: Try to infer positive strand alleles, using allele frequencies for palindromes (conservative);
 \item \code{action = 3}: Correct strand for non-palindromic SNPs, and drop all palindromic SNPs from the analysis (more conservative).
+An explicit value applies to every row, opengwasr's included.
 If a single value is passed then this action is applied to all outcomes.
 But multiple values can be supplied as a vector, each element relating to a different outcome.
 }}

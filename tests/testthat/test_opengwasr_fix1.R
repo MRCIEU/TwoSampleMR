@@ -285,3 +285,59 @@ test_that("harmonise_ld_dat() returns NULL with its message when no label aligns
   expect_message(out <- harmonise_ld_dat(x, ld), "none of the SNPs could be aligned")
   expect_null(out)
 })
+
+# --- Round 3: action = NULL ("auto") ---------------------------------------------------------------------
+
+test_that("the default action is auto: 1 for CPRA-aligned rows, with no strand inference", {
+  skip_if_no_local()
+  d <- palindrome_dat(example_local())
+  expect_null(formals(harmonise_data)$action)
+  h <- suppressMessages(harmonise_data(d$exposure, d$outcome))
+  expect_equal(h$action, 1)
+  expect_equal(h$beta.outcome, d$outcome$beta.outcome)
+  wald <- suppressMessages(mr(h, method_list = "mr_wald_ratio"))
+  expect_equal(wald$b, d$outcome$beta.outcome / d$exposure$beta.exposure)
+  expect_no_match(capture_messages(harmonise_data(d$exposure, d$outcome)), "frequency-based", all = FALSE)
+})
+
+test_that("an explicit action applies to opengwasr rows too", {
+  skip_if_no_local()
+  d <- palindrome_dat(example_local())
+  h2 <- suppressMessages(harmonise_data(d$exposure, d$outcome, action = 2))
+  expect_equal(h2$action, 2)
+  expect_equal(h2$beta.outcome, -d$outcome$beta.outcome)
+  h3 <- suppressMessages(harmonise_data(d$exposure, d$outcome, action = 3))
+  expect_equal(h3$action, 3)
+  expect_false(h3$mr_keep)
+})
+
+test_that("user data without the marker is handled as action 2, with one message", {
+  skip_if_no_local()
+  d <- palindrome_dat(example_local())
+  d$exposure$rsid.exposure <- NULL
+  d$outcome$rsid.outcome <- NULL
+  msgs <- capture_messages(h <- harmonise_data(d$exposure, d$outcome))
+  expect_equal(h$action, 2)
+  expect_equal(h$beta.outcome, -d$outcome$beta.outcome)
+  expect_equal(sum(grepl("frequency-based strand inference was used for 1 row", msgs, ignore.case = TRUE)), 1)
+  expect_match(paste(msgs, collapse = ""), "align_data")
+})
+
+test_that("a mixed data frame gets a per-row action", {
+  skip_if_no_local()
+  d <- palindrome_dat(example_local())
+  user <- d$exposure
+  user$SNP <- "rs123"
+  user$rsid.exposure <- NA
+  user_out <- d$outcome
+  user_out$SNP <- "rs123"
+  user_out$rsid.outcome <- NA
+  exposure <- rbind(d$exposure, user)
+  outcome <- rbind(d$outcome, user_out)
+  h <- suppressMessages(harmonise_data(exposure, outcome))
+  h <- h[order(h$SNP), ]
+  expect_equal(h$action[h$SNP == "1:720121:T:A"], 1)
+  expect_equal(h$action[h$SNP == "rs123"], 2)
+  expect_equal(h$beta.outcome[h$SNP == "1:720121:T:A"], d$outcome$beta.outcome)
+  expect_equal(h$beta.outcome[h$SNP == "rs123"], -d$outcome$beta.outcome)
+})

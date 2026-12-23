@@ -46,17 +46,29 @@
 #'
 #' @param exposure_dat Output from [read_exposure_data()].
 #' @param outcome_dat Output from [extract_outcome_data()].
-#' @param action Level of strictness in dealing with SNPs.
+#' @param action Level of strictness in dealing with SNPs. The default, `NULL`, is "auto": each row is
+#'   harmonised with the action that suits it, which is recorded in the `action` column of the result.
+#' * `action = NULL` (auto): rows from opengwasr on both sides (`SNP` is a CPRA on both, `rsid.exposure`
+#'   and `rsid.outcome` are present, and the effect allele is the same) get action 1. opengwasr's
+#'   variants are named on GRCh38's forward strand and its effects are all for ALT, so such rows are
+#'   already aligned, and inferring a strand from allele frequencies could only flip an effect that is
+#'   right. Every other row gets action 2, as before, and one message says how many rows needed
+#'   frequency-based strand inference. For your own data, [align_data()] (opengwas/opengwasr#68) puts it
+#'   on GRCh38 CPRAs, so no inference is needed. To have action 2 for every row, as in earlier versions,
+#'   pass `action = 2`.
 #' * `action = 1`: Assume all alleles are coded on the forward strand, i.e. do not attempt to flip alleles
-#' * `action = 2`: Try to infer positive strand alleles, using allele frequencies for palindromes (default, conservative);
+#' * `action = 2`: Try to infer positive strand alleles, using allele frequencies for palindromes (conservative);
 #' * `action = 3`: Correct strand for non-palindromic SNPs, and drop all palindromic SNPs from the analysis (more conservative).
+#' An explicit value applies to every row, opengwasr's included.
 #' If a single value is passed then this action is applied to all outcomes.
 #' But multiple values can be supplied as a vector, each element relating to a different outcome.
 #'
 #' @export
 #' @return Data frame with harmonised effects and alleles
-harmonise_data <- function(exposure_dat, outcome_dat, action = 2) {
-  stopifnot(all(action %in% 1:3))
+harmonise_data <- function(exposure_dat, outcome_dat, action = NULL) {
+  auto <- is.null(action)
+  if (auto) action <- NA_integer_
+  stopifnot(all(action %in% 1:3) || auto)
   check_required_columns(exposure_dat, "exposure")
   check_required_columns(outcome_dat, "outcome")
   res.tab <- merge(outcome_dat, exposure_dat, by = "SNP")
@@ -86,6 +98,7 @@ harmonise_data <- function(exposure_dat, outcome_dat, action = 2) {
   )
 
   fix.tab <- list()
+  inferred <- 0
   mr_cols <- c("beta.exposure", "beta.outcome", "se.exposure", "se.outcome")
   for (i in seq_len(nrow(combs))) {
     x <- subset(res.tab, id.exposure == combs$id.exposure[i] & id.outcome == combs$id.outcome[i])
@@ -101,6 +114,7 @@ harmonise_data <- function(exposure_dat, outcome_dat, action = 2) {
       ")"
     )
     x <- harmonise(x, 0.08, x$action[1])
+    inferred <- inferred + (attr(x, "n_inferred") %||% 0)
     attr(x, "log")[['candidate_variants']] <- sum(exposure_dat$id.exposure == x$id.exposure[1])
     attr(x, "log")[['variants_absent_from_reference']] <- sum(
       exposure_dat$id.exposure == x$id.exposure[1]
@@ -145,6 +159,13 @@ harmonise_data <- function(exposure_dat, outcome_dat, action = 2) {
   data.table::setDF(fix.tab)
   attr(fix.tab, "log") <- jlog
 
+  if (inferred > 0) {
+    message(
+      "Frequency-based strand inference was used for ", inferred, " row", if (inferred > 1) "s" else "",
+      ", which are not on opengwasr's CPRAs. align_data() (opengwas/opengwasr#68) puts your own data on ",
+      "GRCh38 CPRAs, so no inference is needed."
+    )
+  }
   # fix.tab <- harmonise_make_snp_effects_positive(fix.tab)
   if (!"samplesize.outcome" %in% names(fix.tab)) {
     fix.tab$samplesize.outcome <- NA
@@ -318,7 +339,7 @@ recode_indels_12 <- function(A1, B1, B2) {
 }
 
 
-harmonise_22 <- function(SNP, A1, A2, B1, B2, betaA, betaB, fA, fB, tolerance, action, aligned = rep(FALSE, length(SNP))) {
+harmonise_22 <- function(SNP, A1, A2, B1, B2, betaA, betaB, fA, fB, tolerance, action) {
   if (length(SNP) == 0) {
     return(data.frame())
   }
@@ -383,8 +404,7 @@ harmonise_22 <- function(SNP, A1, A2, B1, B2, betaA, betaB, fA, fB, tolerance, a
 
   # If action = 2 (flip alleles based on frequency) then flip and swap
   if (action == 2) {
-    # Rows already aligned (both from opengwasr, the same ALT on both sides) are not strand-inferred.
-    status2 <- ((tempfA < 0.5 & tempfB > 0.5) | (tempfA > 0.5 & tempfB < 0.5)) & palindromic & !aligned
+    status2 <- ((tempfA < 0.5 & tempfB > 0.5) | (tempfA > 0.5 & tempfB < 0.5)) & palindromic
     to_swap <- status2 & !remove
     betaB[to_swap] <- betaB[to_swap] * -1
     fB[to_swap] <- 1 - fB[to_swap]
@@ -624,7 +644,39 @@ harmonise_11 <- function(SNP, A1, B1, betaA, betaB, fA, fB, tolerance, action) {
 }
 
 #' @import data.table
+# Rows from opengwasr on both sides (extraction sets `rsid.exposure` and `rsid.outcome`, which nothing
+# else does, and `SNP` is then a CPRA), with the same effect allele, are already aligned.
+is_cpra_aligned <- function(dat) {
+  all(c("rsid.exposure", "rsid.outcome") %in% names(dat)) &
+    grepl(cpra_pattern, toupper(dat$SNP)) &
+    !is.na(dat$effect_allele.exposure) & !is.na(dat$effect_allele.outcome) &
+    dat$effect_allele.exposure == dat$effect_allele.outcome
+}
+
+# `action` NA is auto: action 1 for the aligned rows, 2 for the rest.
 harmonise <- function(dat, tolerance, action) {
+  if (is.na(action)) {
+    aligned <- is_cpra_aligned(dat)
+    parts <- list()
+    for (a in 1:2) {
+      rows <- if (a == 1) aligned else !aligned
+      if (any(rows)) {
+        sub <- dat[rows, , drop = FALSE]
+        sub$action <- a
+        parts[[a]] <- harmonise(sub, tolerance, a)
+      }
+    }
+    out <- data.table::rbindlist(parts, fill = TRUE, use.names = TRUE)
+    data.table::setDF(out)
+    # one row of log: the counts of the two parts added up
+    jlog <- data.table::rbindlist(lapply(parts, function(x) attr(x, "log")), fill = TRUE, use.names = TRUE)
+    data.table::setDF(jlog)
+    one <- jlog[1, , drop = FALSE]
+    for (column in names(jlog)[vapply(jlog, is.numeric, logical(1))]) one[[column]] <- sum(jlog[[column]], na.rm = TRUE)
+    attr(out, "log") <- one
+    attr(out, "n_inferred") <- sum(!aligned)
+    return(out)
+  }
   dat$orig_SNP <- dat$SNP
   dat <- data.table::data.table(dat)[, SNP_index := seq_len(.N), by = "SNP"]
   dat$SNP <- paste0(dat$SNP, "_", dat$SNP_index)
@@ -637,13 +689,6 @@ harmonise <- function(dat, tolerance, action) {
   betaB <- dat$beta.outcome
   fA <- dat$eaf.exposure
   fB <- dat$eaf.outcome
-  # Data from opengwasr are ALT-signed on both sides: extraction sets `rsid.exposure` and `rsid.outcome`
-  # (NA where a variant has none), which no other source of data does, and `SNP` is then the CPRA. A row
-  # with the same effect allele on both sides is already aligned, so a palindrome's strand is not
-  # inferred from allele frequency, which would flip an effect that needs no flipping.
-  aligned <- all(c("rsid.exposure", "rsid.outcome") %in% names(dat)) &
-    grepl(cpra_pattern, toupper(dat$orig_SNP)) &
-    !is.na(A1) & !is.na(B1) & A1 == B1
   dat <- subset(
     dat,
     select = -c(
@@ -674,8 +719,7 @@ harmonise <- function(dat, tolerance, action) {
     fA[i22],
     fB[i22],
     tolerance,
-    action,
-    aligned[i22]
+    action
   )
   d21 <- harmonise_21(
     SNP[i21],
