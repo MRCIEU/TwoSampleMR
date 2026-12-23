@@ -86,6 +86,10 @@ dat_to_MRInput <- function(
 #' @return List of exposure dataset and harmonised LD matrix
 harmonise_ld_dat <- function(x, ld, src = twosamplemr_source()) {
   ld <- name_ld_by_snp(x, ld, src)
+  if (nrow(ld) == 0) {
+    message(" - none of the SNPs could be aligned to the LD reference panel")
+    return(NULL)
+  }
   snpnames <- do.call(rbind, strsplit(rownames(ld), split = "_"))
   i1 <- snpnames[, 1] %in% x$SNP
   ld <- ld[i1, i1, drop = FALSE]
@@ -385,6 +389,19 @@ plink_variants <- function(x) {
     }
   }
   if (all(grepl(cpra_pattern, toupper(snp))) && any(!is.na(rsid))) {
+    # opengwasr labels a PLINK matrix by rsID alone, so two CPRAs of one rsID can't be told apart in it
+    # (opengwas/opengwasr#87): until it returns allele-matched labels, those rows are left out.
+    shared <- !is.na(rsid) & (duplicated(rsid) | duplicated(rsid, fromLast = TRUE))
+    if (any(shared)) {
+      warning(
+        "Left out of the PLINK LD request because their rsID is shared by more than one CPRA ",
+        "(opengwasr labels the matrix by rsID alone, opengwas/opengwasr#87): ",
+        paste(snp[shared], collapse = ", "),
+        call. = FALSE
+      )
+      snp <- snp[!shared]
+      rsid <- rsid[!shared]
+    }
     return(data.frame(cpra = toupper(snp), rsid = rsid, stringsAsFactors = FALSE))
   }
   snp

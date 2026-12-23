@@ -550,6 +550,17 @@ resolve_by_key <- function(key, ea, oa, found_key, found) {
 # passed on. A Source's own PLINK Reference (`og_local(gwas = , bfile = )`) has no defaults at all:
 # opengwasr requires `r2` and `kb` for it (ADR 0006; `opengwasr_plink_settings_required`).
 #
+# What `clump_data()` returns when there is nothing to clump: `dat`'s columns and no rows, with the
+# clumping columns, typed as they are when there are rows.
+empty_clumped <- function(dat) {
+  out <- dat[0, , drop = FALSE]
+  out$clump_ld.exposure <- character()
+  out$clump_ld_choice.exposure <- character()
+  out$clump_r2.exposure <- numeric()
+  out$clump_kb.exposure <- numeric()
+  out
+}
+
 # `by_analysis` is og_clump()'s: each `id.exposure` clumped on its own (TRUE), or all the rows as one
 # set (FALSE). The index rows are returned in the order of `dat`.
 opengwasr_clump <- function(ld_src, dat, pval_column, p1, r2, kb, from_bfile, by_analysis) {
@@ -592,13 +603,27 @@ opengwasr_clump <- function(ld_src, dat, pval_column, p1, r2, kb, from_bfile, by
     row = which(usable),
     stringsAsFactors = FALSE
   )
-  # `rsid` only where it has real values: opengwasr takes a column that is there as the rsID of every
-  # row, and leaves out a row with none, where it would otherwise look the rsID up from the CPRA. An
-  # LD-only PLINK Source has nothing to look up in, so it gets what there is.
-  if (from_bfile || (plink && any(!is.na(rsid[usable])) && !anyNA(rsid[usable]))) {
-    d$rsid <- rsid[usable]
+  if (nrow(d) == 0) {
+    # `clump_p1` removed every row, or none could be named: nothing to ask opengwasr.
+    return(empty_clumped(dat))
   }
-  out <- opengwasr::og_clump(ld_src, d, r2 = r2, kb = kb, by_analysis = by_analysis)
+  # `rsid` is passed whenever a row has a real one, NA for those that have none, for opengwasr to match
+  # to the PLINK Reference. Where some have none, a Source with Store Releases would look those up from
+  # their CPRA but takes a column that is there as final, so that is tried first without it; an LD-only
+  # Source, which has nothing to look up in, refuses, and then gets the column.
+  with_rsid <- function() {
+    d$rsid <- rsid[usable]
+    d
+  }
+  clump <- function(data) opengwasr::og_clump(ld_src, data, r2 = r2, kb = kb, by_analysis = by_analysis)
+  has_rsid <- plink && any(!is.na(rsid[usable]))
+  out <- if (!has_rsid) {
+    clump(d)
+  } else if (from_bfile || !anyNA(rsid[usable])) {
+    clump(with_rsid())
+  } else {
+    tryCatch(clump(d), opengwasr_gwas_store_required = function(e) clump(with_rsid()))
+  }
   index <- sort(unique(out$row))
   clumped <- dat[index, , drop = FALSE]
   rownames(clumped) <- NULL

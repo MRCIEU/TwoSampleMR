@@ -188,3 +188,100 @@ test_that("user data without opengwasr's markers keeps the frequency-based handl
   h <- suppressMessages(harmonise_data(d$exposure, d$outcome))
   expect_equal(h$beta.outcome, -d$outcome$beta.outcome)
 })
+
+# --- Two CPRAs sharing one rsID in PLINK LD --------------------------------------------------------------
+
+test_that("a PLINK LD request leaves out rows whose rsID is shared by several CPRAs, with a warning, in either order", {
+  skip_if_no_local_plink()
+  src <- example_local(plink = TRUE)
+  x <- suppressWarnings(extract_instruments("contract:a", src = src, clump = 0, p1 = 5e-4))
+  x <- x[x$rsid.exposure %in% c("rs5000", "rs10020", "rs10042") & !is.na(x$rsid.exposure), ]
+  shared <- x[x$rsid.exposure == "rs5000", ][1, ]
+  shared$SNP <- "1:660561:T:C"
+  shared$effect_allele.exposure <- "C"
+  x <- rbind(x[x$rsid.exposure != "rs5000" | x$SNP == "1:660561:T:A", ], shared)
+  x$beta.outcome <- 0.1
+  x$se.outcome <- 0.01
+  x$outcome <- "o"
+  run <- function(d) {
+    warned <- character()
+    out <- withCallingHandlers(
+      suppressMessages(ld_for_mr_input(d, pop = NULL, bfile = NULL, plink_bin = NULL, src = src)),
+      warning = function(w) {
+        warned <<- c(warned, conditionMessage(w))
+        invokeRestart("muffleWarning")
+      }
+    )
+    expect_match(warned, "opengwasr#87", all = FALSE)
+    expect_match(warned, "1:660561:T:A", all = FALSE)
+    out
+  }
+  one <- run(x)
+  two <- run(x[rev(seq_len(nrow(x))), ])
+  expect_false(any(c("1:660561:T:A", "1:660561:T:C") %in% one$x$SNP))
+  expect_setequal(one$x$SNP, two$x$SNP)
+  expect_equal(one$ld[sort(rownames(one$ld)), sort(colnames(one$ld))], two$ld[sort(rownames(two$ld)), sort(colnames(two$ld))])
+})
+
+# --- rsIDs on an LD-only Source --------------------------------------------------------------------------
+
+test_that("clump_data() on an LD-only Source passes the rsIDs there are, and opengwasr leaves out the rest", {
+  skip_if_no_local_plink()
+  src <- example_local(plink = TRUE)
+  dat <- suppressWarnings(extract_instruments("contract:a", src = src, clump = 0, p1 = 5e-4))
+  expect_equal(nrow(dat), 9)
+  expect_true(anyNA(dat$rsid.exposure))
+  ld_only <- opengwasr::og_local(bfile = example_bfile())
+  got <- suppressWarnings(suppressMessages(
+    clump_data(dat, clump_r2 = 0.5, clump_kb = 5, src = ld_only)
+  ))
+  via_bfile <- suppressWarnings(suppressMessages(
+    clump_data(dat, clump_r2 = 0.5, clump_kb = 5, bfile = example_bfile())
+  ))
+  expect_gt(nrow(got), 0)
+  expect_setequal(got$SNP, via_bfile$SNP)
+})
+
+# --- Empty input -----------------------------------------------------------------------------------------
+
+test_that("clump_data() returns an empty, correctly shaped result when clump_p1 removes every row, or none resolves", {
+  skip_if_no_local()
+  src <- example_local()
+  dat <- suppressWarnings(extract_instruments("contract:a", src = src, clump = 0, p1 = 5e-4))
+  shape <- c(names(dat), paste0(c("clump_ld", "clump_ld_choice", "clump_r2", "clump_kb"), ".exposure"))
+  # No LD resource: opengwasr would refuse, so reaching it would be an error.
+  none <- suppressMessages(clump_data(dat, clump_p1 = 1e-300, src = src))
+  expect_equal(nrow(none), 0)
+  expect_equal(names(none), shape)
+  dat$SNP <- paste0("rs99999", seq_len(nrow(dat)))
+  dat$rsid.exposure <- NA_character_
+  dat$chr.exposure <- NA
+  none <- suppressWarnings(suppressMessages(clump_data(dat, src = src)))
+  expect_equal(nrow(none), 0)
+  expect_equal(names(none), shape)
+})
+
+# --- ld_matrix() argument order --------------------------------------------------------------------------
+
+test_that("ld_matrix() keeps its positional arguments: fill comes after src", {
+  skip_if_no_local_plink()
+  src <- example_local(plink = TRUE)
+  snps <- c("rs10020", "rs10042", "rs5000")
+  got <- suppressMessages(expect_plink_warning(
+    ld_matrix(snps, TRUE, NULL, NULL, NULL, FALSE, src),
+    example_bfile()
+  ))
+  expect_equal(dim(got), c(3, 3))
+  expect_equal(names(formals(ld_matrix)), c("snps", "with_alleles", "pop", "bfile", "plink_bin", "fill_below_t_far", "src", "fill"))
+})
+
+# --- Empty labels in harmonise_ld_dat() -------------------------------------------------------------------
+
+test_that("harmonise_ld_dat() returns NULL with its message when no label aligns", {
+  x <- data.frame(
+    SNP = "rs10020", effect_allele.exposure = "G", other_allele.exposure = "A", stringsAsFactors = FALSE
+  )
+  ld <- matrix(1, 1, 1, dimnames = list("rs10042_C_T", "rs10042_C_T"))
+  expect_message(out <- harmonise_ld_dat(x, ld), "none of the SNPs could be aligned")
+  expect_null(out)
+})

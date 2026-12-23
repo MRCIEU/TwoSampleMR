@@ -148,9 +148,9 @@ ld_matrix <- function(
   pop = NULL,
   bfile = NULL,
   plink_bin = NULL,
-  fill = NULL,
   fill_below_t_far = FALSE,
-  src = twosamplemr_source()
+  src = twosamplemr_source(),
+  fill = NULL
 ) {
   if (!missing(with_alleles)) {
     deprecated_argument_message(paste0(
