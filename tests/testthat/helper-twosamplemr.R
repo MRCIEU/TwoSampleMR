@@ -88,7 +88,7 @@ local_fake_opengwasr <- function(empty = character(), env = parent.frame()) {
       names(served) <- c(bmi_id, cad_id)
       rows <- lapply(analyses, function(a) {
         x <- served[[canonical[[a]]]]
-        x[x$rsid %in% variants | x$alid %in% variants, ]
+        x[x$rsid %in% variants | x$cpra %in% variants, ]
       })
       do.call(rbind, rows)
     },
@@ -116,19 +116,26 @@ local_fake_opengwasr <- function(empty = character(), env = parent.frame()) {
   state
 }
 
-# What local_fake_opengwasr() puts in place of og_api(): a fake Source, which records its LD Store
+# What local_fake_opengwasr() puts in place of og_api(): a fake Source, which records its LD resource
 # and the Source it inherits from (a real one, made before, or a fake one). As opengwasr's, an
-# inherited Source's LD Store is kept unless `ld_store` is given.
-fake_og_api <- function(..., ld_store = NULL, inherit = NULL) {
-  if (missing(ld_store) && !is.null(inherit)) {
-    ld_store <- opengwasr::og_ld_resource(inherit)
+# inherited Source's LD resource is kept unless `ld` is given.
+fake_og_api <- function(..., ld = NULL, inherit = NULL) {
+  if (missing(ld) && !is.null(inherit)) {
+    ld <- opengwasr::og_ld_resource(inherit)
   }
-  structure(list(ld = ld_store, inherit = inherit), class = "fake_source")
+  structure(list(ld = ld, inherit = inherit), class = "fake_source")
 }
 
+# opengwasr::og_ld_resource() reads the LD Resource Registry from the API for an API Source that has an
+# LD resource, so tests that must not reach an API read the `ld` it was made with instead.
 real_og_ld_resource <- opengwasr::og_ld_resource
 fake_og_ld_resource <- function(src) {
-  if (inherits(src, "fake_source")) src$ld else real_og_ld_resource(src)
+  if (inherits(src, "fake_source") || inherits(src, "og_api_source")) src$ld else real_og_ld_resource(src)
+}
+
+# Only og_ld_resource() replaced, for tests that make an API Source (api_source()) with no API behind it.
+local_fake_ld_resource <- function(env = parent.frame()) {
+  testthat::local_mocked_bindings(og_ld_resource = fake_og_ld_resource, .package = "opengwasr", .env = env)
 }
 
 calls_to <- function(state, fn) Filter(function(x) x$fn == fn, state$calls)
@@ -140,6 +147,7 @@ local_fake_ld <- function(keep = NULL, env = parent.frame()) {
   state <- new.env()
   state$calls <- list()
   testthat::local_mocked_bindings(
+    og_ld_resource = fake_og_ld_resource,
     og_clump = function(src, data, r2 = NULL, kb = NULL, by_analysis = TRUE) {
       state$calls[[length(state$calls) + 1]] <- list(
         fn = "og_clump",
@@ -164,12 +172,12 @@ local_fake_ld <- function(keep = NULL, env = parent.frame()) {
       out$clump_size <- 2L
       out
     },
-    og_ld_matrix = function(src, variants, fill_below_t_far = FALSE) {
+    og_ld_matrix = function(src, variants, fill = NULL) {
       state$calls[[length(state$calls) + 1]] <- list(
         fn = "og_ld_matrix",
         src = src,
         variants = variants,
-        fill = fill_below_t_far
+        fill = fill
       )
       m <- diag(length(variants))
       dimnames(m) <- list(variants, variants)
@@ -185,10 +193,10 @@ local_fake_ld <- function(keep = NULL, env = parent.frame()) {
   state
 }
 
-# The ALID of each instrument, from the recorded top hits (an ALID is its own).
-alid_of <- function(snp) {
+# The CPRA of each instrument, from the recorded top hits (a CPRA is its own).
+cpra_of <- function(snp) {
   hits <- fixture("tophits-bmi")
-  ifelse(snp %in% hits$rsid, hits$alid[match(snp, hits$rsid)], snp)
+  ifelse(snp %in% hits$rsid, hits$cpra[match(snp, hits$rsid)], snp)
 }
 
 # #28: nothing in the PLINK path calls the API, so it works with no credentials and no Source.
@@ -216,11 +224,18 @@ expect_plink_warning <- function(object, bfile) {
 
 # --- Local Source ---------------------------------------------------------------------------------
 
-# opengwasr's example Store Releases (one per GWAS Store: `hyb` holds two, so its `v1` is named) and
-# its synthetic PLINK Reference, whose rsIDs include some of their top hits.
-example_releases <- function() {
-  stores <- system.file("stores", package = "opengwasr")
-  c(file.path(stores, c("dense", "ragged")), file.path(stores, "hyb", "v1"))
+# opengwasr's example Store Release, from its 0.4.0 bundle (`inst/stores`): `dense_c`, the Reference-
+# Completed release of GWAS Store `contract`, with Analyses `contract:a`, `contract:b` and `contract:c`
+# (and `contract:c` holds no Imputed Associations). The other releases of the bundle are of the same
+# GWAS Store, which a Local Source holds one release of, so tests that need them name each by path.
+example_releases <- function() file.path(system.file("stores", package = "opengwasr"), "dense_c")
+# Its variants: every CPRA of the release, and the rsID of those that have one.
+example_variants <- function() {
+  utils::read.delim(
+    gzfile(file.path(example_releases(), "variants.tsv.gz")),
+    colClasses = "character",
+    na.strings = c("", ".")
+  )
 }
 example_bfile <- function() file.path(system.file("plink", package = "opengwasr"), "ref")
 
@@ -274,13 +289,14 @@ example_local <- local({
 
 # A real API Source, made with placeholder credentials: making one calls nothing. Make it before
 # local_fake_opengwasr(), which replaces og_api().
-api_source <- function(ld_store = NULL) {
+api_source <- function(ld = NULL) {
   withr::with_envvar(
     c(OPENGWAS_URL = "https://api.opengwas.invalid", OPENGWAS_DEV_KEY = "test-key"),
-    opengwasr::og_api(ld_store = ld_store)
+    opengwasr::og_api(ld = ld)
   )
 }
 
 # The LD that opengwasr uses for a call given the Source `src` (ADR 0006): the Source's LD resource
-# as opengwasr::og_ld_resource() reports it, else (NULL) each Analysis's Assigned Ancestry.
-ld_used <- function(src) opengwasr::og_ld_resource(src)
+# (an API Source's `ld` as it was given, a Local Source's PLINK Reference), else (NULL) each
+# Analysis's Assigned Ancestry.
+ld_used <- function(src) fake_og_ld_resource(src)

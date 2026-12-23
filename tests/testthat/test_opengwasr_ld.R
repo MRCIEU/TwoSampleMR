@@ -16,7 +16,7 @@ test_that("clump_data() clumps through og_clump(), in the LD Store matched from 
   expect_null(ld_used(asked$src))
   expect_null(asked$r2)
   expect_null(asked$kb)
-  expect_equal(asked$data$alid, alid_of(dat$SNP))
+  expect_equal(asked$data$cpra, cpra_of(dat$SNP))
   expect_equal(unique(asked$data$id), bmi_id)
   expect_equal(asked$data$z, abs(qnorm(dat$pval.exposure / 2)))
 
@@ -71,10 +71,10 @@ test_that("data whose ids name no Analysis are refused, asking for pop or bfile;
 })
 
 test_that("the API Source's own LD Store is used by ld_matrix() without pop; plain og_api() uses EUR; pop wins", {
-  afr <- api_source(ld_store = "AFR")
+  afr <- api_source(ld = "AFR")
   plain <- api_source()
   ld <- local_fake_ld()
-  alids <- c("16:53767042:C:T", "2:24913997:A:T")
+  alids <- c("16:53767042:T:C", "2:24913997:T:A")
 
   ld_matrix(alids, src = afr)
   expect_identical(ld$calls[[1]]$src, afr)
@@ -90,7 +90,7 @@ test_that("pop and the European default are the user's Source with that LD Store
   withr::local_envvar(OPENGWAS_URL = "https://elsewhere.invalid", OPENGWAS_DEV_KEY = "other-key")
   mine <- api_source()
   ld <- local_fake_ld()
-  alids <- c("16:53767042:C:T", "2:24913997:A:T")
+  alids <- c("16:53767042:T:C", "2:24913997:T:A")
   ld_matrix(alids, src = mine)
   ld_matrix(alids, pop = "SAS", src = mine)
   for (call in ld$calls) {
@@ -102,14 +102,14 @@ test_that("pop and the European default are the user's Source with that LD Store
 })
 
 test_that("dat_to_MRInput()'s LD matrix comes from the API Source's own LD Store without pop", {
-  afr <- api_source(ld_store = "AFR")
+  afr <- api_source(ld = "AFR")
   local_fake_opengwasr()
   dat <- bmi_dat()[1:3, ]
   used <- character()
   testthat::local_mocked_bindings(
-    og_ld_matrix = function(src, variants, fill_below_t_far = FALSE) {
+    og_ld_matrix = function(src, variants, fill = NULL) {
       used <<- c(used, ld_used(src))
-      v <- alid_of(dat$SNP)
+      v <- cpra_of(dat$SNP)
       m <- diag(3)
       dimnames(m) <- list(v, v)
       structure(m, class = c("og_ld_matrix", "matrix", "array"))
@@ -122,7 +122,7 @@ test_that("dat_to_MRInput()'s LD matrix comes from the API Source's own LD Store
 })
 
 test_that("clump_data() on own data uses the API Source's own LD Store without pop, and refuses as before without one", {
-  afr <- api_source(ld_store = "AFR")
+  afr <- api_source(ld = "AFR")
   plain <- api_source()
   local_fake_opengwasr()
   ld <- local_fake_ld()
@@ -161,22 +161,22 @@ test_that("complete_ld() sets unmeasured pairs to 0 with a message, except with 
   expect_equal(same, m)
 })
 
-test_that("variants with no ALID are left out, with a message saying so", {
+test_that("variants with no CPRA are left out, with a message saying so", {
   local_fake_opengwasr()
   ld <- local_fake_ld()
   dat <- bmi_dat()
   dat$pos.exposure[2] <- NA
   dat$SNP[2] <- "not-an-rsid"
-  expect_message(out <- clump_data(dat), "could not be given an ALID")
+  expect_message(out <- clump_data(dat), "could not be given a CPRA")
   expect_equal(nrow(ld$calls[[1]]$data), nrow(dat) - 1)
   expect_false("not-an-rsid" %in% out$SNP)
 })
 
-test_that("an rsID without a position is looked up", {
+test_that("an rsID without a position is looked up, for the CPRA opengwasr names", {
   local_fake_opengwasr()
   ld <- local_fake_ld()
   dat <- bmi_dat()
-  looked_up <- fixture("tophits-bmi")[, c("alid", "rsid", "effect_allele", "other_allele")]
+  looked_up <- fixture("tophits-bmi")[, c("cpra", "rsid", "ref", "alt")]
   dat$chr.exposure <- NULL
   dat$pos.exposure <- NULL
   testthat::local_mocked_bindings(
@@ -184,18 +184,18 @@ test_that("an rsID without a position is looked up", {
     .package = "opengwasr"
   )
   clump_data(dat)
-  expect_equal(ld$calls[[1]]$data$alid, alid_of(dat$SNP))
+  expect_equal(ld$calls[[1]]$data$cpra, cpra_of(dat$SNP))
 })
 
-test_that("an ALID as SNP is used as it is", {
+test_that("a CPRA as SNP is used as it is", {
   local_fake_opengwasr()
   ld <- local_fake_ld()
   dat <- bmi_dat()
   dat$chr.exposure <- NULL
   dat$pos.exposure <- NULL
-  dat$SNP <- alid_of(dat$SNP)
+  dat$SNP <- cpra_of(dat$SNP)
   clump_data(dat)
-  expect_equal(ld$calls[[1]]$data$alid, dat$SNP)
+  expect_equal(ld$calls[[1]]$data$cpra, dat$SNP)
 })
 
 test_that("with bfile the LD Source is og_local(bfile =, plink =), and PLINK's thresholds are TwoSampleMR's old ones", {
@@ -216,7 +216,7 @@ test_that("with bfile the LD Source is og_local(bfile =, plink =), and PLINK's t
   expect_s3_class(ld_used(ld$calls[[1]]$src), "og_plink_reference")
   expect_equal(ld$calls[[1]]$r2, 0.001)
   expect_equal(ld$calls[[1]]$kb, 10000)
-  expect_equal(ld$calls[[1]]$data$rsid, ifelse(grepl("^rs", dat$SNP), dat$SNP, NA_character_))
+  expect_equal(ld$calls[[1]]$data$rsid, dat$rsid.exposure)
   clump_data(dat, bfile = "/ref/EUR", clump_r2 = 0.01, clump_kb = 1000)
   expect_equal(ld$calls[[2]]$r2, 0.01)
   expect_equal(ld$calls[[2]]$kb, 1000)
@@ -239,42 +239,45 @@ test_that("a refusal from opengwasr reaches the user", {
   )
 })
 
-test_that("ld_matrix() reads an LD Store, in the European one by default, and names the matrix by ALID", {
+test_that("ld_matrix() reads an LD Store, in the European one by default, and names the matrix by CPRA", {
   local_fake_opengwasr()
   ld <- local_fake_ld()
-  alids <- c("16:53767042:C:T", "2:24913997:A:T")
+  alids <- c("16:53767042:T:C", "2:24913997:T:A")
   m <- ld_matrix(alids)
   expect_equal(ld_used(ld$calls[[1]]$src), "EUR")
   expect_equal(ld$calls[[1]]$variants, alids)
-  expect_false(ld$calls[[1]]$fill)
+  expect_null(ld$calls[[1]]$fill)
   expect_equal(rownames(m), alids)
   expect_equal(colnames(m), alids)
   expect_false(inherits(m, "og_ld_matrix"))
   expect_true(is.matrix(m))
-  ld_matrix(alids, pop = "SAS", fill_below_t_far = TRUE)
+  ld_matrix(alids, pop = "SAS", fill = 0)
   expect_equal(ld_used(ld$calls[[2]]$src), "SAS")
-  expect_true(ld$calls[[2]]$fill)
+  expect_equal(ld$calls[[2]]$fill, 0)
+  # The old argument is retired: TRUE is `fill = 0`, which opengwasr says it replaces it with.
+  expect_message(ld_matrix(alids, fill_below_t_far = TRUE), class = "twosamplemr_deprecated_argument")
+  expect_equal(ld$calls[[3]]$fill, 0)
 })
 
 test_that("ld_matrix() says with_alleles and 'legacy' no longer apply", {
   local_fake_opengwasr()
   ld <- local_fake_ld()
   expect_message(
-    ld_matrix("16:53767042:C:T", with_alleles = FALSE),
+    ld_matrix("16:53767042:T:C", with_alleles = FALSE),
     class = "twosamplemr_deprecated_argument"
   )
   expect_message(
-    ld_matrix("16:53767042:C:T", pop = "legacy"),
+    ld_matrix("16:53767042:T:C", pop = "legacy"),
     class = "twosamplemr_deprecated_argument"
   )
   expect_equal(ld_used(ld$calls[[2]]$src), "EUR")
 })
 
-test_that("harmonise_ld_dat() works on a matrix named by ALID, which it names as a PLINK matrix is", {
+test_that("harmonise_ld_dat() works on a matrix named by CPRA, which it names as a PLINK matrix is", {
   local_fake_opengwasr()
   dat <- bmi_dat()[1:4, ]
   dat$beta.outcome <- 0.1
-  alid <- alid_of(dat$SNP)
+  alid <- cpra_of(dat$SNP)
   m <- diag(4)
   dimnames(m) <- list(alid, alid)
   out <- harmonise_ld_dat(dat, m)
@@ -495,14 +498,14 @@ test_that("dat_to_MRInput(get_correlations = TRUE, bfile =) needs no credentials
   expect_length(out, 1)
 })
 
-test_that("the LD Store path through dat_to_MRInput() asks for fill_below_t_far and zeros the rest", {
+test_that("the LD Store path through dat_to_MRInput() leaves the pairs opengwasr lacks NA and zeros them itself, with a message", {
   local_fake_opengwasr()
   dat <- bmi_dat()[1:3, ]
   seen <- NULL
   testthat::local_mocked_bindings(
-    og_ld_matrix = function(src, variants, fill_below_t_far = FALSE) {
-      seen <<- fill_below_t_far
-      v <- alid_of(dat$SNP)
+    og_ld_matrix = function(src, variants, fill = NULL) {
+      seen <<- list(fill = fill)
+      v <- cpra_of(dat$SNP)
       m <- diag(3)
       m[1, 2] <- m[2, 1] <- NA
       dimnames(m) <- list(v, v)
@@ -514,7 +517,7 @@ test_that("the LD Store path through dat_to_MRInput() asks for fill_below_t_far 
     out <- ld_for_mr_input(dat, pop = "EUR", bfile = NULL, plink_bin = NULL, src = NULL),
     "set to 0"
   )
-  expect_true(seen)
+  expect_null(seen$fill)
   expect_false(anyNA(out$ld))
 })
 

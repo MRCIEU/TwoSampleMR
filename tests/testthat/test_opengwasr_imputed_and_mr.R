@@ -22,6 +22,25 @@ test_that("harmonise_data() carries each outcome Association's status and says h
   )
 })
 
+test_that("harmonise_data() carries rsid, r2_pred and effective_n of both sides, and filters nothing by them", {
+  d <- bmi_cad()
+  h <- suppressMessages(harmonise_data(d$exp, d$out))
+  carried <- c(
+    "rsid.exposure", "rsid.outcome", "r2_pred.exposure", "r2_pred.outcome",
+    "effective_n.exposure", "effective_n.outcome"
+  )
+  expect_true(all(carried %in% names(h)))
+  expect_equal(nrow(h), 17)
+  imputed <- h$association_status.outcome == "imputed"
+  expect_equal(h$r2_pred.outcome[imputed], rep(0.8, 4))
+  expect_equal(h$effective_n.outcome[imputed], rep(187599 * 0.8, 4))
+  expect_true(all(is.na(h$r2_pred.outcome[!imputed])))
+  # The same variant on both sides: the CPRA joins them, so the rsIDs agree where both have one.
+  both <- !is.na(h$rsid.exposure) & !is.na(h$rsid.outcome)
+  expect_true(any(both))
+  expect_equal(h$rsid.exposure[both], h$rsid.outcome[both])
+})
+
 test_that("harmonise_data() says nothing about Imputed Associations for data that have no status", {
   d <- bmi_cad()
   d$out$association_status.outcome <- NULL
@@ -64,8 +83,8 @@ test_that("mr() on opengwasr data gives the per-SD estimate worked out by hand",
   expect_equal(unique(h$effect_scale.outcome), "log_or")
 
   # One instrument: the Wald ratio of its CAD log odds ratio to its BMI effect (SD per allele).
-  # rs56094641: BMI beta -0.07357775 (se 0.002016341), CAD beta -0.029787272 (se 0.009613037).
-  wald <- suppressMessages(mr(h[h$SNP == "rs56094641", ], method_list = "mr_wald_ratio"))
+  # 16:53772541:G:A (rs56094641): BMI beta -0.07357775 (se 0.002016341), CAD beta -0.029787272 (se 0.009613037).
+  wald <- suppressMessages(mr(h[h$SNP == "16:53772541:G:A", ], method_list = "mr_wald_ratio"))
   expect_equal(wald$b, -0.029787272 / -0.07357775, tolerance = 1e-6)
   expect_equal(wald$se, 0.009613037 / 0.07357775, tolerance = 1e-6)
 

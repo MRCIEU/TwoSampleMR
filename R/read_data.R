@@ -824,6 +824,9 @@ convert_outcome_to_exposure <- function(outcome_dat) {
     eaf_col = "eaf.outcome",
     units_col = "units.outcome"
   )
+  # format_data() lower-cases SNP, which would break a CPRA's alleles (`1:601002:G:C`), and the
+  # outcome it joins with: SNP keeps the case it had.
+  exposure_dat$SNP <- outcome_dat$SNP[match(exposure_dat$SNP, tolower(gsub("[[:space:]]", "", outcome_dat$SNP)))]
   exposure_dat <- merge(exposure_dat, id, by.x = "exposure", by.y = "outcome")
   exposure_dat <- subset(exposure_dat, select = -c(id.exposure))
   names(exposure_dat)[names(exposure_dat) == "id.outcome"] <- "id.exposure"
