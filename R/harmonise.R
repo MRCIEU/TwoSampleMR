@@ -53,7 +53,7 @@
 #'   variants are named on GRCh38's forward strand and its effects are all for ALT, so such rows are
 #'   already aligned, and inferring a strand from allele frequencies could only flip an effect that is
 #'   right. Every other row gets action 2, as before, and one message says how many rows needed
-#'   frequency-based strand inference. For your own data, [align_data()] (opengwas/opengwasr#68) puts it
+#'   frequency-based strand inference. For your own data, `align_data()` (opengwas/opengwasr#68) puts it
 #'   on GRCh38 CPRAs, so no inference is needed. To have action 2 for every row, as in earlier versions,
 #'   pass `action = 2`.
 #' * `action = 1`: Assume all alleles are coded on the forward strand, i.e. do not attempt to flip alleles
