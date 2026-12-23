@@ -65,6 +65,17 @@ This creates a new data frame that has the exposure data and outcome data combin
 
 If there were 3 exposure traits and 3 outcome traits then there will be 9 sets of harmonisations being performed - harmonising the SNP effects of exposure trait 1 against outcome trait 1; exposure trait 1 against outcome trait 2; and so on.
 
+## Your own data against OpenGWAS
+
+Exposure and outcome join by `SNP`. Data from OpenGWAS have a CPRA there, so exposure data of your own, with rsIDs, must be put on CPRAs first with `align_data()` (see `vignette("exposure")`). Otherwise `harmonise_data()` stops with an error of class `twosamplemr_snp_mismatch`, rather than return no rows: that is also what it does for a CPRA that `format_data()` has lower-cased. Aligned rows are treated by the default `action = NULL` as option 1, with no strand inference:
+
+```{r, eval=FALSE}
+exposure_dat <- read_exposure_data("my_gwas.txt", chr_col = "chr", pos_col = "pos") |>
+  align_data()
+outcome_dat <- extract_outcome_data(exposure_dat$SNP, "ebi-a-GCST003116")
+dat <- harmonise_data(exposure_dat, outcome_dat)
+```
+
 ## Dealing with strand issues
 
 Recent GWASs typically present the effects of a SNP in reference to the allele on the forward strand. But as reference panels are updated the forward strand sometimes changes, and GWASs from a few years ago aren't guaranteed to be using forward strand conventions.
@@ -153,7 +164,7 @@ There are three options to harmonising the data.
 2. Try to infer the forward strand alleles using allele frequency information
 3. Correct the strand for non-palindromic SNPs, but drop all palindromic SNPs
 
-By default (`action = NULL`, "auto"), the `harmonise_data` function uses option 1 for rows that come from opengwasr on both sides (their variants are CPRAs on GRCh38's forward strand and their effects are all for ALT, so they are already aligned) and option 2 for any other row, and says how many rows needed frequency-based inference. This can be modified using the `action` argument, e.g. `harmonise_data(exposure_dat, outcome_dat, action = 3)`.
+By default (`action = NULL`, "auto"), the `harmonise_data` function uses option 1 for rows that come from opengwasr on both sides (their variants are CPRAs on GRCh38's forward strand and their effects are all for ALT, so they are already aligned; so is your own data after `align_data()`) and option 2 for any other row, and says how many rows needed frequency-based inference. This can be modified using the `action` argument, e.g. `harmonise_data(exposure_dat, outcome_dat, action = 3)`.
 
 ## Drop duplicate exposure-outcome summary sets
 
