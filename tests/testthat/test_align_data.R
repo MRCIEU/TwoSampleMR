@@ -1,6 +1,13 @@
 # align_data() and harmonise_data()'s refusal of rsIDs against CPRAs (opengwas/opengwasr#68).
 
 a_id <- "contract:a"
+
+# The fake Data API is not in the built package (.Rbuildignore): its tests skip from a tarball.
+if (!exists("local_fake_api")) {
+  local_fake_api <- function(...) {
+    skip("opengwasr's fake Data API is vendored in the repository only, not in the built package.")
+  }
+}
 genome_path <- function() system.file("genome", "grch38.bytes", package = "opengwasr")
 
 # SNVs of the example Store Release, as a user's file: chr and pos on GRCh38, alleles in the
@@ -356,11 +363,6 @@ test_that("the alleles are og_cpra()'s ALT and REF: a padded indel is normalised
   expect_equal(got$effect_allele.exposure, "C")
   expect_equal(got$other_allele.exposure, "CATG")
   expect_equal(got$beta.exposure, 0.1)
-  fake <- local_fake_api()
-  got <- suppressMessages(with_fake_api(fake, align_data(dat)))
-  expect_equal(got$SNP, "1:690591:CATG:C")
-  expect_equal(got$effect_allele.exposure, "C")
-  expect_equal(got$other_allele.exposure, "CATG")
   # the dense_c workflow keeps the instrument, harmonised as action 1
   v <- example_variants()
   snv <- v[v$cpra == "1:612513:T:TGATCGATCGAA" | v$cpra == "1:601002:G:C" | v$cpra == "1:600001:T:A", ]
@@ -374,6 +376,15 @@ test_that("the alleles are og_cpra()'s ALT and REF: a padded indel is normalised
   dd <- suppressMessages(harmonise_data(exp_dat, out))
   expect_equal(nrow(dd), 4)
   expect_true(all(dd$action == 1))
+})
+
+test_that("the alleles are og_cpra()'s ALT and REF through the fake API too", {
+  dat <- rows_data("1:690590:GCATG:GC", "1", 690590L, "GC", "GCATG")
+  fake <- local_fake_api()
+  got <- suppressMessages(with_fake_api(fake, align_data(dat)))
+  expect_equal(got$SNP, "1:690591:CATG:C")
+  expect_equal(got$effect_allele.exposure, "C")
+  expect_equal(got$other_allele.exposure, "CATG")
 })
 
 test_that("only an rsID goes into rsid.*: coordinate-keyed data are clumped and matched to LD", {
