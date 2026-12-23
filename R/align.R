@@ -112,6 +112,22 @@ align_data <- function(dat, genome = NULL) {
   beta <- col("beta")
   eaf <- col("eaf")
   z <- col("z")
+  if (z %in% names(dat)) {
+    # format_data() leaves a `z` read from a file as text if it holds a sentinel such as "."
+    raw <- dat[[z]]
+    if (!is.numeric(raw)) {
+      parsed <- suppressWarnings(as.numeric(as.character(raw)))
+      bad <- !is.na(raw) & !trimws(as.character(raw)) %in% c("", ".", "NA", "NaN", "na", "N/A") & is.na(parsed)
+      if (any(bad)) {
+        warning(
+          sum(bad), " value", if (sum(bad) > 1) "s" else "", " of `", z, "` could not be read as a number and ",
+          if (sum(bad) > 1) "are" else "is", " now NA: ",
+          paste(utils::head(unique(as.character(raw[bad])), 3), collapse = ", "), call. = FALSE
+        )
+      }
+      dat[[z]] <- parsed
+    }
+  }
   flipped <- opengwasr::og_flip(
     dat,
     flip = !is.na(effect_is_alt) & !effect_is_alt,
@@ -121,11 +137,17 @@ align_data <- function(dat, genome = NULL) {
     a1 = alleles[1],
     a2 = alleles[2]
   )
+  # The effects are for ALT now: the alleles are opengwasr's own (an indel's padding is trimmed).
+  if (!is.null(found)) {
+    flipped[[alleles[1]]][usable] <- found$alt
+    flipped[[alleles[2]]][usable] <- found$ref
+  }
 
   rsid <- col("rsid")
   old_rsid <- if (rsid %in% names(dat)) as.character(dat[[rsid]]) else rep(NA_character_, nrow(dat))
-  # an rsID that was in `SNP` moves to the rsid column; a CPRA there is replaced by the canonical one
-  moved <- !is.na(snp) & !has_cpra
+  # an rsID that was in `SNP` moves to the rsid column (nothing else does: coordinates and labels
+  # are not rsIDs); a CPRA there is replaced by the canonical one
+  moved <- !is.na(snp) & grepl(rsid_pattern, snp, ignore.case = TRUE)
   flipped[[rsid]] <- ifelse(is.na(old_rsid) & moved, snp, old_rsid)
   flipped$SNP <- cpra
 

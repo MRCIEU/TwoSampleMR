@@ -893,6 +893,23 @@ check_snp_naming <- function(exposure_dat, outcome_dat) {
   e <- snp_naming(exposure_dat$SNP)
   o <- snp_naming(outcome_dat$SNP)
   if (is.na(e) || is.na(o)) return(invisible())
+  # CPRAs that differ only in case are the lower-casing mismatch, whatever else the sides hold
+  e_cpra <- exposure_dat$SNP[grepl(cpra_pattern, toupper(exposure_dat$SNP))]
+  o_cpra <- outcome_dat$SNP[grepl(cpra_pattern, toupper(outcome_dat$SNP))]
+  if (length(intersect(toupper(e_cpra), toupper(o_cpra))) > 0) {
+    lower_side <- if (any(e_cpra != toupper(e_cpra))) "exposure_dat" else "outcome_dat"
+    stop(structure(
+      class = c("twosamplemr_snp_mismatch", "error", "condition"),
+      list(
+        message = paste0(
+          "No row joins, but the two sides hold CPRAs that differ only in case. The CPRAs in `", lower_side,
+          "` are lower case: format_data() (and so read_exposure_data()) lower-cases `SNP`, and ",
+          "align_data() sets it to the canonical CPRA again. Put your own data on GRCh38 CPRAs with align_data()."
+        ),
+        call = NULL, exposure = e, outcome = o
+      )
+    ))
+  }
   if (e == "other" || o == "other" || e == o) return(invisible())
   lower <- c(e, o) == "cpra_lower"
   side <- c("exposure_dat", "outcome_dat")

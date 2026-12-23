@@ -344,3 +344,88 @@ test_that("on the API path rows missing chr, pos or an allele are set aside and 
   got <- suppressMessages(with_fake_api(fake, align_data(dat)))
   expect_equal(nrow(got), 1)
 })
+
+# --- Round 2 --------------------------------------------------------------------------------------
+
+test_that("the alleles are og_cpra()'s ALT and REF: a padded indel is normalised, offline and through the fake API", {
+  skip_if_no_local()
+  # 1:690590:GCATG:GC, padded, is 1:690591:CATG:C
+  dat <- rows_data("1:690590:GCATG:GC", "1", 690590L, "GC", "GCATG")
+  got <- suppressMessages(align_data(dat, genome = genome_path()))
+  expect_equal(got$SNP, "1:690591:CATG:C")
+  expect_equal(got$effect_allele.exposure, "C")
+  expect_equal(got$other_allele.exposure, "CATG")
+  expect_equal(got$beta.exposure, 0.1)
+  fake <- local_fake_api()
+  got <- suppressMessages(with_fake_api(fake, align_data(dat)))
+  expect_equal(got$SNP, "1:690591:CATG:C")
+  expect_equal(got$effect_allele.exposure, "C")
+  expect_equal(got$other_allele.exposure, "CATG")
+  # the dense_c workflow keeps the instrument, harmonised as action 1
+  v <- example_variants()
+  snv <- v[v$cpra == "1:612513:T:TGATCGATCGAA" | v$cpra == "1:601002:G:C" | v$cpra == "1:600001:T:A", ]
+  two <- rbind(
+    rows_data(snv$cpra, snv[[1]], as.integer(snv$position), snv$alt, snv$ref),
+    dat
+  )
+  exp_dat <- suppressMessages(align_data(two, genome = genome_path()))
+  expect_equal(nrow(exp_dat), 4)
+  out <- suppressMessages(extract_outcome_data(exp_dat$SNP, a_id, src = example_local()))
+  dd <- suppressMessages(harmonise_data(exp_dat, out))
+  expect_equal(nrow(dd), 4)
+  expect_true(all(dd$action == 1))
+})
+
+test_that("only an rsID goes into rsid.*: coordinate-keyed data are clumped and matched to LD", {
+  skip_if_no_local_plink()
+  src <- example_local(plink = TRUE)
+  dat <- rows_data(c("1:619020", "1:640041"), "1", c(619020L, 640041L), c("G", "C"), c("A", "T"),
+                   beta = c(0.2, 0.3), pval = 1e-8)
+  got <- suppressMessages(align_data(dat, genome = genome_path()))
+  expect_equal(got$SNP, c("1:619020:A:G", "1:640041:T:C"))
+  expect_true(all(is.na(got$rsid.exposure)))
+  rs <- rows_data(c("rs10020", "rs10042"), "1", c(619020L, 640041L), c("G", "C"), c("A", "T"), pval = 1e-8)
+  expect_equal(suppressMessages(align_data(rs, genome = genome_path()))$rsid.exposure, c("rs10020", "rs10042"))
+  kept <- suppressWarnings(suppressMessages(clump_data(got, clump_r2 = 0.999, clump_kb = 10, src = src)))
+  expect_equal(kept$SNP, got$SNP)
+  m <- diag(2)
+  dimnames(m) <- list(got$SNP, got$SNP)
+  out <- harmonise_ld_dat(got, m)
+  expect_equal(nrow(out$x), 2)
+})
+
+test_that("CPRAs that differ only in case, after an empty join, are the lower-casing mismatch", {
+  skip_if_no_local()
+  v <- example_variants()
+  out <- suppressMessages(extract_outcome_data(c("1:601002:G:C", "1:600001:T:A"), a_id, src = example_local()))
+  mixed <- rows_data(c("rs10000", "1:601002:g:c"), "1", 1L, c("A", "C"), c("T", "G"))
+  e <- expect_error(harmonise_data(mixed, out), class = "twosamplemr_snp_mismatch")
+  expect_match(conditionMessage(e), "lower-cases", fixed = TRUE)
+  # mostly rsIDs on that side, a lower-cased CPRA among them
+  mixed2 <- rows_data(c("rs10000", "rs1", "1:601002:g:c"), "1", 1L, c("A", "C", "C"), c("T", "G", "G"))
+  expect_error(harmonise_data(mixed2, out), class = "twosamplemr_snp_mismatch")
+})
+
+test_that("z is made numeric before the flip: sentinels are NA, with one warning for the unparsable", {
+  skip_if_no_local()
+  v <- example_variants()
+  v <- v[!is.na(v$rsid) & nchar(v$ref) == 1 & nchar(v$alt) == 1, ][1:3, ]
+  x <- data.frame(rsid = v$rsid, chr = v[[1]], pos = as.integer(v$position), ea = c(v$ref[1], v$alt[2], v$ref[3]),
+                  oa = c(v$alt[1], v$ref[2], v$alt[3]), beta = 0.1, se = 0.05, eaf = 0.3, pval = 1e-8,
+                  z = c(".", "2", "-12"), stringsAsFactors = FALSE)
+  path <- withr::local_tempfile(fileext = ".txt")
+  utils::write.table(x, path, sep = "\t", quote = FALSE, row.names = FALSE)
+  dat <- suppressMessages(format_data(
+    utils::read.delim(path, colClasses = c(z = "character")), snp_col = "rsid", beta_col = "beta", se_col = "se",
+    eaf_col = "eaf", effect_allele_col = "ea", other_allele_col = "oa", pval_col = "pval", z_col = "z",
+    chr_col = "chr", pos_col = "pos"
+  ))
+  expect_true(is.character(dat$z.exposure))
+  w <- testthat::capture_warnings(got <- suppressMessages(align_data(dat, genome = genome_path())))
+  expect_equal(got$z.exposure, c(NA, 2, 12))
+  expect_equal(sum(grepl("z.exposure", w, fixed = TRUE)), 0)  # "." is a sentinel: no warning
+  dat$z.exposure[3] <- "abc"
+  w <- testthat::capture_warnings(got <- suppressMessages(align_data(dat, genome = genome_path())))
+  expect_equal(got$z.exposure, c(NA, 2, NA))
+  expect_equal(sum(grepl("z.exposure", w, fixed = TRUE)), 1)
+})
