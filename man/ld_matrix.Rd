@@ -10,9 +10,9 @@ ld_matrix(
   pop = NULL,
   bfile = NULL,
   plink_bin = NULL,
-  fill = NULL,
   fill_below_t_far = FALSE,
-  src = twosamplemr_source()
+  src = twosamplemr_source(),
+  fill = NULL
 )
 }
 \arguments{
@@ -26,11 +26,11 @@ ld_matrix(
 
 \item{plink_bin}{If \code{NULL} and \code{bfile} is not \code{NULL} then will detect packaged plink binary for specific OS. Otherwise specify path to plink binary. Default = \code{NULL}}
 
-\item{fill}{A number for every pair the LD resource does not hold, as \code{\link[opengwasr:og_ld_matrix]{opengwasr::og_ld_matrix()}}'s \code{fill}. The default, \code{NULL}, leaves them \code{NA}.}
-
 \item{fill_below_t_far}{Deprecated: opengwasr's \code{og_ld_matrix()} no longer has it. \code{TRUE} means \code{fill = 0}, which fills every pair the LD resource does not hold, not only those below the Far Threshold.}
 
 \item{src}{A Source from opengwasr: \code{\link[opengwasr:og_api]{opengwasr::og_api()}}, or a Local Source, \code{\link[opengwasr:og_local]{opengwasr::og_local()}}, which reads Store Releases you have downloaded. The default, \code{\link[opengwasr:og_api]{opengwasr::og_api()}} (named as TwoSampleMR's), is made only when it is needed.}
+
+\item{fill}{A number for every pair the LD resource does not hold, as \code{\link[opengwasr:og_ld_matrix]{opengwasr::og_ld_matrix()}}'s \code{fill}. The default, \code{NULL}, leaves them \code{NA}.}
 }
 \value{
 Matrix of LD r values

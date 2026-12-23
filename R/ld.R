@@ -136,9 +136,9 @@ clump_data_impl <- function(dat, clump_kb, clump_r2, clump_p1, pop, bfile, plink
 #' @param pop Ancestry (`"EUR"`, `"SAS"`, `"EAS"`, `"AFR"` or `"AMR"`) or an LD resource of opengwasr's LD Resource Registry (an `OGL-` id or a label, see `opengwasr::og_ld_stores()`) on the OpenGWAS API to use. On an API Source this is `opengwasr::og_api(inherit = src, ld = pop)`, which keeps your Source's URL and key. On a Local Source it is refused (error class `twosamplemr_pop_local`): use `src = opengwasr::og_api()` for the API's LD Store, or a Local Source with a PLINK Reference, `opengwasr::og_local(gwas = , bfile = )`. The default, `NULL`, is the Source's own LD resource if it carries one (`opengwasr::og_api(ld = )`, `opengwasr::og_local(bfile = )`), else the European LD Store on the API Source (see Details). `"legacy"` is deprecated and means `"EUR"`. Ignored with `bfile`.
 #' @param bfile Prefix of a PLINK fileset (`.bed`, `.bim`, `.fam`) to use instead of an LD Store. Default = `NULL`
 #' @param plink_bin If `NULL` and `bfile` is not `NULL` then will detect packaged plink binary for specific OS. Otherwise specify path to plink binary. Default = `NULL`
-#' @param fill A number for every pair the LD resource does not hold, as [opengwasr::og_ld_matrix()]'s `fill`. The default, `NULL`, leaves them `NA`.
 #' @param fill_below_t_far Deprecated: opengwasr's `og_ld_matrix()` no longer has it. `TRUE` means `fill = 0`, which fills every pair the LD resource does not hold, not only those below the Far Threshold.
 #' @param src A Source from opengwasr: [opengwasr::og_api()], or a Local Source, [opengwasr::og_local()], which reads Store Releases you have downloaded. The default, [opengwasr::og_api()] (named as TwoSampleMR's), is made only when it is needed.
+#' @param fill A number for every pair the LD resource does not hold, as [opengwasr::og_ld_matrix()]'s `fill`. The default, `NULL`, leaves them `NA`.
 #'
 #' @export
 #' @return Matrix of LD r values
