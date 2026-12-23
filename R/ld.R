@@ -6,16 +6,18 @@
 #'
 #' @details
 #' By default the LD Store that matches the Assigned Ancestry of the Analyses in `dat` (its
-#' `id.exposure`) is used, and `clump_r2` and `clump_kb` are the LD Store's own thresholds (r2 about
-#' 0.03 within 10,000 kb). They are sent only when you set them: LD Stores refuse r2 = 0.001
-#' within 10,000 kb, so scripts that pass those old defaults now get opengwasr's refusal. If the Analyses
+#' `id.exposure`) is used, and `clump_r2` and `clump_kb` are the LD Store's own thresholds (each
+#' chromosome's Far Threshold, within 8,000 kb or the LD resource's far reach). They are sent only when you set them: an LD resource
+#' refuses what it cannot answer exactly, such as r2 = 0.001 within 10,000 kb, so scripts that pass those old defaults now get
+#' opengwasr's refusal, which is passed on as it is (TwoSampleMR checks no limits). If the Analyses
 #' differ in ancestry, or one is Unassigned, opengwasr refuses unless you choose the LD with `pop`.
 #' Data that do not come from OpenGWAS (whose `id.exposure` names no Analysis) have no Assigned Ancestry, so they are refused (error class `twosamplemr_ld_needs_pop`) unless you give `pop` or `bfile`, or the Source carries an LD resource of its own: add `pop = "EUR"` to an old script.
 #'
-#' Variants are ranked by their p-value (as a |z| score). Each variant is given an ALID
-#' (`chromosome:position:allele:allele`, GRCh38, see [opengwasr::og_alid()]): its `SNP`, if that is
-#' one; else made from the `chr.exposure` and `pos.exposure` columns (GRCh38 positions) and the
-#' alleles; else looked up from its rsID (see [opengwasr::og_variants_rsid()]). Variants with no ALID,
+#' Variants are ranked by their p-value (as a |z| score). Each variant is given a CPRA
+#' (`chromosome:position:REF:ALT`, GRCh38): its `SNP`, if that is
+#' one; else looked up in the Source's variant tables from its rsID (see [opengwasr::og_variants_rsid()]) or
+#' from its `chr.exposure` and `pos.exposure` columns (GRCh38 positions; see [opengwasr::og_variants_chrpos()]),
+#' keeping the variant whose alleles are the row's. A CPRA is never made from alleles alone: it needs REF. Variants with no CPRA,
 #' or that the LD Store does not hold, cannot be clumped and are left out of the result
 #' (opengwasr warns about the latter).
 #'
@@ -37,11 +39,11 @@
 #' The result has `clump_ld.exposure`, `clump_ld_choice.exposure`, `clump_r2.exposure` and
 #' `clump_kb.exposure` columns recording the LD used (the path of the reference with `bfile`).
 #'
-#' @param dat Output from [format_data()]. Must have a SNP name column (`SNP`), which is an rsID or an ALID. If `id.exposure` or `pval.exposure` not present they will be generated.
-#' @param clump_kb Clumping window in kb. The default, `NULL`, is the LD Store's own (10,000).
-#' @param clump_r2 Clumping r2 cutoff. The default, `NULL`, is the LD Store's own.
+#' @param dat Output from [format_data()]. Must have a SNP name column (`SNP`), which is a CPRA or an rsID. A column `rsid.exposure`, if there is one, is the rsID that a PLINK reference (`bfile`) matches on. If `id.exposure` or `pval.exposure` not present they will be generated.
+#' @param clump_kb Clumping window in kb. The default, `NULL`, is the LD resource's own: 8,000 kb or its far reach, whichever is less.
+#' @param clump_r2 Clumping r2 cutoff. The default, `NULL`, is the LD resource's own: each chromosome's Far Threshold.
 #' @param clump_p1 Clumping sig level for index SNPs, default is `1`: variants with a larger p-value are left out.
-#' @param pop Ancestry (`"EUR"`, `"SAS"`, `"EAS"`, `"AFR"` or `"AMR"`) or LD Store id (see `opengwasr::og_ld_stores()`) of the LD Store on the OpenGWAS API to use. On an API Source this is `opengwasr::og_api(inherit = src, ld_store = pop)`, which keeps your Source's URL and key. On a Local Source it is refused (error class `twosamplemr_pop_local`): use `src = opengwasr::og_api()` for the API's LD Store, or a Local Source with a PLINK Reference, `opengwasr::og_local(gwas = , bfile = )`. The default, `NULL`, is the Source's own LD resource if it carries one (`opengwasr::og_api(ld_store = )`, `opengwasr::og_local(bfile = )`), else matches the Assigned Ancestry of the Analyses in `dat`. `"legacy"` is deprecated and means `"EUR"`.
+#' @param pop Ancestry (`"EUR"`, `"SAS"`, `"EAS"`, `"AFR"` or `"AMR"`) or an LD resource of opengwasr's LD Resource Registry (an `OGL-` id or a label, see `opengwasr::og_ld_stores()`) on the OpenGWAS API to use. On an API Source this is `opengwasr::og_api(inherit = src, ld = pop)`, which keeps your Source's URL and key. On a Local Source it is refused (error class `twosamplemr_pop_local`): use `src = opengwasr::og_api()` for the API's LD Store, or a Local Source with a PLINK Reference, `opengwasr::og_local(gwas = , bfile = )`. The default, `NULL`, is the Source's own LD resource if it carries one (`opengwasr::og_api(ld = )`, `opengwasr::og_local(bfile = )`), else matches the Assigned Ancestry of the Analyses in `dat`. `"legacy"` is deprecated and means `"EUR"`.
 #' @param bfile Prefix of a PLINK fileset (`.bed`, `.bim`, `.fam`) to clump with locally instead of an LD Store. Default = `NULL`
 #' @param plink_bin If `NULL` and `bfile` is not `NULL` then will detect packaged plink binary for specific OS. Otherwise specify path to plink binary. Default = `NULL`
 #' @param src A Source from opengwasr: [opengwasr::og_api()], or a Local Source, [opengwasr::og_local()], which reads Store Releases you have downloaded. The default, [opengwasr::og_api()] (named as TwoSampleMR's), is made only when it is needed.
@@ -109,8 +111,8 @@ clump_data_impl <- function(dat, clump_kb, clump_r2, clump_p1, pop, bfile, plink
 #' `opengwasr::og_local(bfile = bfile, plink = plink_bin)`, which needs no API and no credentials).
 #'
 #' @details
-#' The matrix is named by ALID (`chromosome:position:allele:allele`, GRCh38) from an LD Store, and
-#' the sign of r refers to the first allele in each name. From a PLINK reference it is named
+#' The matrix is named by CPRA (`chromosome:position:REF:ALT`, GRCh38) from an LD Store, and
+#' the sign of r refers to ALT. From a PLINK reference it is named
 #' `<rsid>_<allele1>_<allele2>` with the reference's alleles, as the old OpenGWAS client named a matrix made locally,
 #' and the sign of r refers to the first allele. Either way the names carry the alleles, so
 #' `with_alleles` has no effect.
@@ -118,23 +120,24 @@ clump_data_impl <- function(dat, clump_kb, clump_r2, clump_p1, pop, bfile, plink
 #' To check which variants an LD Store holds first, use [opengwasr::og_ld_reflookup()].
 #'
 #' On a Local Source ([opengwasr::og_local()]) the matrix comes from the Source's own LD resource, the
-#' PLINK Reference it was given as `bfile` (named `<rsid>_<allele1>_<allele2>`, the rsIDs of ALIDs
+#' PLINK Reference it was given as `bfile` (named `<rsid>_<allele1>_<allele2>`, the rsIDs of CPRAs
 #' looked up in its Store Releases). A Local Source with no LD resource is refused by opengwasr (error
 #' class `opengwasr_ld_resource_required`). A `pop` is refused by TwoSampleMR (`twosamplemr_pop_local`),
 #' as it names an LD Store on the API.
 #'
 #' A variant the LD Store (or the reference) does not hold is left out of the matrix, with a warning
 #' (a message for a reference). An LD Store does not hold every pair: a pair it does not hold is `NA`
-#' (never 0), unless `fill_below_t_far = TRUE`, which sets to 0 the pairs it holds only as being
-#' below its Far Threshold (see [opengwasr::og_ld_matrix()]). Pairs further apart than its far window,
-#' or on different chromosomes, remain `NA`.
+#' (never 0), unless `fill` is given: a number for every pair the LD resource does not hold, such as
+#' `fill = 0` (see [opengwasr::og_ld_matrix()]). Pairs further apart than its far window, or on different
+#' chromosomes, are among those.
 #'
-#' @param snps List of SNPs: rsIDs or ALIDs.
+#' @param snps List of SNPs: CPRAs or rsIDs.
 #' @param with_alleles Deprecated and ignored: the names carry the alleles.
-#' @param pop Ancestry (`"EUR"`, `"SAS"`, `"EAS"`, `"AFR"` or `"AMR"`) or LD Store id (see `opengwasr::og_ld_stores()`) of the LD Store on the OpenGWAS API to use. On an API Source this is `opengwasr::og_api(inherit = src, ld_store = pop)`, which keeps your Source's URL and key. On a Local Source it is refused (error class `twosamplemr_pop_local`): use `src = opengwasr::og_api()` for the API's LD Store, or a Local Source with a PLINK Reference, `opengwasr::og_local(gwas = , bfile = )`. The default, `NULL`, is the Source's own LD resource if it carries one (`opengwasr::og_api(ld_store = )`, `opengwasr::og_local(bfile = )`), else the European LD Store on the API Source (see Details). `"legacy"` is deprecated and means `"EUR"`. Ignored with `bfile`.
+#' @param pop Ancestry (`"EUR"`, `"SAS"`, `"EAS"`, `"AFR"` or `"AMR"`) or an LD resource of opengwasr's LD Resource Registry (an `OGL-` id or a label, see `opengwasr::og_ld_stores()`) on the OpenGWAS API to use. On an API Source this is `opengwasr::og_api(inherit = src, ld = pop)`, which keeps your Source's URL and key. On a Local Source it is refused (error class `twosamplemr_pop_local`): use `src = opengwasr::og_api()` for the API's LD Store, or a Local Source with a PLINK Reference, `opengwasr::og_local(gwas = , bfile = )`. The default, `NULL`, is the Source's own LD resource if it carries one (`opengwasr::og_api(ld = )`, `opengwasr::og_local(bfile = )`), else the European LD Store on the API Source (see Details). `"legacy"` is deprecated and means `"EUR"`. Ignored with `bfile`.
 #' @param bfile Prefix of a PLINK fileset (`.bed`, `.bim`, `.fam`) to use instead of an LD Store. Default = `NULL`
 #' @param plink_bin If `NULL` and `bfile` is not `NULL` then will detect packaged plink binary for specific OS. Otherwise specify path to plink binary. Default = `NULL`
-#' @param fill_below_t_far Set pairs below the LD Store's Far Threshold to 0 (default `FALSE`).
+#' @param fill A number for every pair the LD resource does not hold, as [opengwasr::og_ld_matrix()]'s `fill`. The default, `NULL`, leaves them `NA`.
+#' @param fill_below_t_far Deprecated: opengwasr's `og_ld_matrix()` no longer has it. `TRUE` means `fill = 0`, which fills every pair the LD resource does not hold, not only those below the Far Threshold.
 #' @param src A Source from opengwasr: [opengwasr::og_api()], or a Local Source, [opengwasr::og_local()], which reads Store Releases you have downloaded. The default, [opengwasr::og_api()] (named as TwoSampleMR's), is made only when it is needed.
 #'
 #' @export
@@ -145,6 +148,7 @@ ld_matrix <- function(
   pop = NULL,
   bfile = NULL,
   plink_bin = NULL,
+  fill = NULL,
   fill_below_t_far = FALSE,
   src = twosamplemr_source()
 ) {
@@ -154,6 +158,14 @@ ld_matrix <- function(
       "the names of the matrix always carry the alleles."
     ))
   }
+  if (!missing(fill_below_t_far)) {
+    deprecated_argument_message(paste0(
+      "`fill_below_t_far` is no longer used by `ld_matrix()`: opengwasr fills every pair the LD ",
+      "resource does not hold alike. ",
+      if (isTRUE(fill_below_t_far)) "`fill = 0` is used." else "Use `fill` to fill them."
+    ))
+    if (isTRUE(fill_below_t_far) && is.null(fill)) fill <- 0
+  }
   # `src` is a promise, which `bfile` leaves unread: PLINK never makes the default Source.
-  opengwasr_ld_matrix(ld_source(src, pop, bfile, plink_bin, ids = NULL), snps, fill_below_t_far)
+  opengwasr_ld_matrix(ld_source(src, pop, bfile, plink_bin, ids = NULL), snps, fill)
 }

@@ -151,6 +151,11 @@ catalogue_for_results <- function() {
   ao
 }
 
+# Carried through extraction and harmonisation as they are: an Imputed Association's r2_pred Score and
+# Effective N (NA for an Observed one). Nothing is filtered or reweighted by them.
+imputed_columns <- c("r2_pred", "effective_n")
+exposure_carried <- c("effect_scale", "association_status", "clump_ld", "clump_ld_choice", "clump_r2", "clump_kb")
+
 # --- Exposure data --------------------------------------------------------------------------------
 
 # Top hits of `analyses` (canonical ids) in TwoSampleMR's exposure format.
@@ -167,7 +172,9 @@ opengwasr_instruments <- function(src, analyses, p1, clump, r2, kb) {
   if (nrow(d) == 0) {
     return(NULL)
   }
-  d$SNP <- variant_name(d)
+  # `SNP` is the CPRA, which names one variant (an rsID can name several, and some variants have
+  # none): `rsid` is its own column. Effects are for ALT, so `effect_allele` is `alt`.
+  d$SNP <- d$cpra
   # Case and control counts of a continuous trait are all NA, and not worth a column.
   for (column in c("ncase", "ncontrol")) {
     if (all(is.na(d[[column]]))) d[[column]] <- NULL
@@ -185,8 +192,8 @@ opengwasr_instruments <- function(src, analyses, p1, clump, r2, kb) {
     beta_col = "beta",
     se_col = "se",
     eaf_col = "eaf",
-    effect_allele_col = "effect_allele",
-    other_allele_col = "other_allele",
+    effect_allele_col = "alt",
+    other_allele_col = "ref",
     pval_col = "pval",
     samplesize_col = "n",
     ncase_col = "ncase",
@@ -195,16 +202,9 @@ opengwasr_instruments <- function(src, analyses, p1, clump, r2, kb) {
     id_col = "id"
   )
   index <- match(paste(res$id.exposure, res$SNP), key)
-  # format_data() lower-cases SNP, which would break an ALID.
-  alid <- is.na(d$rsid[index])
-  res$SNP[alid] <- d$alid[index][alid]
-  res <- carry_columns(
-    res,
-    d,
-    index,
-    c("effect_scale", "association_status", "clump_ld", "clump_ld_choice", "clump_r2", "clump_kb"),
-    "exposure"
-  )
+  # format_data() lower-cases SNP, which would break a CPRA's alleles.
+  res$SNP <- d$cpra[index]
+  res <- carry_columns(res, d, index, c("rsid", imputed_columns, exposure_carried), "exposure")
   res$data_source.exposure <- "igd"
   res
 }
@@ -217,7 +217,7 @@ opengwasr_outcomes <- function(src, snps, analyses) {
   if (is.null(nrow(d)) || nrow(d) == 0) {
     return(NULL)
   }
-  d <- format_d(d, snps)
+  d <- format_d(d)
   if (nrow(d) > 0) {
     d$data_source.outcome <- "igd"
     return(d)
@@ -228,12 +228,11 @@ opengwasr_outcomes <- function(src, snps, analyses) {
 #' Format the table that opengwasr returns
 #'
 #' @param d Data frame from [opengwasr::og_associations()]
-#' @param snps The SNPs that were asked for, so that a variant asked for by ALID keeps its ALID.
 #' @return Data frame
 #' @keywords internal
-format_d <- function(d, snps = NULL) {
+format_d <- function(d) {
   d1 <- data.frame(
-    SNP = variant_name(d, snps),
+    SNP = as.character(d$cpra),
     chr = as.character(d$chromosome),
     pos = as.character(d$position),
     beta.outcome = as.numeric(d$beta),
@@ -241,8 +240,8 @@ format_d <- function(d, snps = NULL) {
     samplesize.outcome = as.numeric(d$n),
     pval.outcome = as.numeric(d$pval),
     eaf.outcome = as.numeric(d$eaf),
-    effect_allele.outcome = as.character(d$effect_allele),
-    other_allele.outcome = as.character(d$other_allele),
+    effect_allele.outcome = as.character(d$alt),
+    other_allele.outcome = as.character(d$ref),
     outcome = as.character(d$analysis_label),
     id.outcome = as.character(d$id),
     stringsAsFactors = FALSE
@@ -253,7 +252,7 @@ format_d <- function(d, snps = NULL) {
   if (!all(is.na(d$ncontrol))) {
     d1$ncontrol.outcome <- as.numeric(d$ncontrol)
   }
-  d1 <- carry_columns(d1, d, seq_len(nrow(d)), c("effect_scale", "association_status"), "outcome")
+  d1 <- carry_columns(d1, d, seq_len(nrow(d)), c("rsid", "effect_scale", "association_status", imputed_columns), "outcome")
   d <- d1
 
   if (nrow(d) == 0) {
@@ -362,7 +361,9 @@ is_local_source <- function(src) inherits(src, "og_local_source")
 # Whether the LD Source's LD resource is a PLINK Reference (`og_local(bfile = )`), which holds
 # every pair and has no thresholds of its own.
 is_plink_source <- function(ld_src) {
-  inherits(opengwasr::og_ld_resource(ld_src), "og_plink_reference")
+  # An API Source's LD resource is read from the API's registry, which a PLINK Reference never is.
+  !inherits(ld_src, "og_api_source") &&
+    inherits(opengwasr::og_ld_resource(ld_src), "og_plink_reference")
 }
 
 # A Source that names TwoSampleMR as its caller in the user agent.
@@ -370,7 +371,7 @@ twosamplemr_source <- function() {
   opengwasr::og_api(caller = paste0("TwoSampleMR/", utils::packageVersion("TwoSampleMR")))
 }
 
-alid_pattern <- "^[0-9XYMT]+:[0-9]+:[ACGT]+:[ACGT]+$"
+cpra_pattern <- "^[0-9XYMT]+:[0-9]+:[ACGT]+:[ACGT]+$"
 rsid_pattern <- "^rs[0-9]+$"
 
 # --- LD -------------------------------------------------------------------------------------------
@@ -379,16 +380,17 @@ rsid_pattern <- "^rs[0-9]+$"
 # only there):
 # - `bfile`: an LD-only Local Source on that PLINK fileset, `og_local(bfile = , plink = )`. PLINK
 #   needs no API, so `src` is never read, and a call with `bfile` never makes the default Source.
-# - `pop`: `src` with that LD Store, `og_api(inherit = src, ld_store = pop)`, which keeps the user's
-#   URL and key. `pop` names an LD Store on the OpenGWAS API, and a Local Source answers LD only from
-#   resources on this machine (its `ld_store` would be the path of a downloaded LD Store), so `pop`
-#   on a Local Source is refused here (`twosamplemr_pop_local`), naming the API Source and a PLINK
-#   Reference instead.
-# - neither: `src` itself if it carries an LD resource (`og_api(ld_store = )`, `og_local(bfile = )`),
-#   or is a Local Source, which opengwasr refuses for want of one. A plain API Source gives the
-#   European LD Store for an LD matrix (`ids = NULL`), and for clumping is `src` itself, so that
-#   opengwasr matches the Assigned Ancestry of the Analyses `ids` name; data whose ids name no
-#   Analysis (from a file, say) have none to match, so they are refused.
+# - `pop`: `src` with that LD resource, `og_api(inherit = src, ld = pop)`, which keeps the user's
+#   URL and key. `pop` is an ancestry or a name from opengwasr's LD Resource Registry (`og_ld_stores()`:
+#   an `OGL-` id or a label). It names an LD Store on the OpenGWAS API, and a Local Source answers LD
+#   only from resources on this machine, so `pop` on a Local Source is refused here
+#   (`twosamplemr_pop_local`), naming the API Source and a PLINK Reference instead.
+# - neither: `src` itself, whatever LD resource it carries, or none. opengwasr chooses the LD Store
+#   matching each Analysis's Assigned Ancestry for clumping, and refuses what it can't answer (an
+#   Unassigned Analysis, a Local Source with no LD resource), so none of that is checked here. An LD
+#   matrix (`ids = NULL`) has no Analysis to match, so on a plain API Source it uses the European LD
+#   resource; and data whose ids name no Analysis (from a file, say) have no Assigned Ancestry, so
+#   they are refused unless `pop` or `bfile` is given.
 ld_source <- function(src, pop, bfile, plink_bin, ids) {
   if (!is.null(bfile)) {
     return(opengwasr::og_local(bfile = bfile, plink = plink_bin))
@@ -410,7 +412,7 @@ ld_source <- function(src, pop, bfile, plink_bin, ids) {
     return(src)
   }
   if (!is.null(pop) || is.null(ids)) {
-    return(opengwasr::og_api(inherit = src, ld_store = pop %||% "EUR"))
+    return(opengwasr::og_api(inherit = src, ld = pop %||% "EUR"))
   }
   unknown <- tryCatch(
     {
@@ -431,7 +433,7 @@ ld_source <- function(src, pop, bfile, plink_bin, ids) {
         paste(utils::head(unknown, 5), collapse = ", "),
         if (length(unknown) > 5) ", ...",
         ". Give `pop`: an ancestry (\"EUR\", \"AFR\", \"EAS\", \"SAS\", \"AMR\") or an LD ",
-        "Store id from `opengwasr::og_ld_stores()`; or `bfile`, the path of your own PLINK reference."
+        "resource from `opengwasr::og_ld_stores()`; or `bfile`, the path of your own PLINK reference."
       ),
       call = NULL
     )
@@ -457,67 +459,63 @@ pop_local_refusal <- function(pop) {
   ))
 }
 
-# The ALID of each row of `dat`: its `SNP` if that is one, else made from its position and alleles
-# (GRCh38), else looked up from its rsID; NA where none of these names the variant.
-dat_alids <- function(dat, src, type = "exposure") {
+# The CPRA of each row of `dat`, as opengwasr's own rows name it: its `SNP` if that is one, else
+# looked up in the Source's variant tables, from its rsID (`SNP`) or from its GRCh38 `chr` and `pos`,
+# keeping the variant whose alleles are the row's two (in either order); NA where none, or more than
+# one, names the variant. A CPRA needs the reference allele, so it is never made from the alleles.
+dat_cpras <- function(dat, src, type = "exposure") {
   snp <- as.character(dat$SNP)
-  alid <- ifelse(grepl(alid_pattern, snp), snp, NA_character_)
+  cpra <- ifelse(grepl(cpra_pattern, toupper(snp)), toupper(snp), NA_character_)
   column <- function(name) dat[[paste0(name, ".", type)]]
   ea <- toupper(as.character(column("effect_allele")))
   oa <- toupper(as.character(column("other_allele")))
   chr <- column("chr")
   pos <- column("pos")
-  need <- is.na(alid)
-  if (any(need) && !is.null(chr) && !is.null(pos) && length(ea) > 0 && length(oa) > 0) {
-    made <- data.frame(
-      chromosome = as.character(chr[need]),
-      position = suppressWarnings(as.numeric(pos[need])),
-      effect_allele = ea[need],
-      other_allele = oa[need],
-      stringsAsFactors = FALSE
-    )
-    made <- withCallingHandlers(
-      opengwasr::og_alid(made, eaf = NULL, beta = NULL, z = NULL),
-      message = function(m) {
-        if (
-          inherits(m, "opengwasr_alid_swapped") ||
-            inherits(m, "opengwasr_alid_unnamed") ||
-            inherits(m, "opengwasr_alid_undeclared_reference")
-        ) {
-          invokeRestart("muffleMessage")
-        }
-      }
-    )
-    alid[need] <- made$alid
+  pick <- function(found, i, key) {
+    candidates <- found[found[[key[[1]]]] == key[[2]], , drop = FALSE]
+    if (!is.na(ea[i]) && !is.na(oa[i])) {
+      same <- (candidates$alt == ea[i] & candidates$ref == oa[i]) |
+        (candidates$alt == oa[i] & candidates$ref == ea[i])
+      candidates <- candidates[same, , drop = FALSE]
+    }
+    unique(candidates$cpra)
   }
-  need <- is.na(alid) & grepl(rsid_pattern, snp, ignore.case = TRUE)
+  need <- is.na(cpra) & grepl(rsid_pattern, snp, ignore.case = TRUE)
   if (any(need)) {
     found <- opengwasr::og_variants_rsid(src, unique(tolower(snp[need])))
-    found <- found[!duplicated(paste(found$alid, found$rsid)), , drop = FALSE]
     for (i in which(need)) {
-      candidates <- found[found$rsid == tolower(snp[i]), , drop = FALSE]
-      if (!is.na(ea[i]) && !is.na(oa[i])) {
-        same <- (candidates$effect_allele == ea[i] & candidates$other_allele == oa[i]) |
-          (candidates$effect_allele == oa[i] & candidates$other_allele == ea[i])
-        candidates <- candidates[same, , drop = FALSE]
-      }
-      if (nrow(candidates) == 1) alid[i] <- candidates$alid
+      got <- pick(found, i, list("rsid", tolower(snp[i])))
+      if (length(got) == 1) cpra[i] <- got
     }
   }
-  alid
+  need <- is.na(cpra) & !is.na(chr) & !is.na(pos)
+  if (any(need)) {
+    where <- paste0(sub("^chr", "", as.character(chr)), ":", as.character(pos))
+    found <- opengwasr::og_variants_chrpos(src, unique(where[need]))
+    found$where <- paste0(found$chromosome, ":", found$position)
+    for (i in which(need)) {
+      got <- pick(found, i, list("where", where[i]))
+      if (length(got) == 1) cpra[i] <- got
+    }
+  }
+  cpra
 }
 
 # `dat` clumped by opengwasr with the LD Source `ld_src` (ld_source()): the rows of its index
 # variants, with the clumping provenance columns.
 #
-# `from_bfile` says the LD Source was made from TwoSampleMR's own `bfile` argument (#28), an LD-only
-# Local Source. Two things follow from that, and from nothing else:
-# - variants are matched to its PLINK Reference by rsID, so no ALID is needed and nothing is asked of
-#   the API: each row gets a placeholder ALID, which only keys the row, and its `SNP` is its rsID.
-#   Variants the reference lacks are dropped by opengwasr, with its count message;
-# - `clump_r2` and `clump_kb` default to TwoSampleMR's old 0.001 and 10000, as `bfile` always did.
-# A Source's own PLINK Reference (`og_local(gwas = , bfile = )`) is matched by ALID and gets no
-# defaults: opengwasr requires `r2` and `kb` for it (ADR 0006; `opengwasr_plink_settings_required`).
+# With a PLINK Reference (the LD Source's own, or TwoSampleMR's `bfile`, an LD-only Local Source),
+# variants are matched to it by rsID, so no CPRA is looked up and nothing is asked of the API: each row
+# gets its `rsid.exposure` (else its `SNP`, if that is an rsID), and a CPRA that is its own if `SNP` is
+# one, else a placeholder that only keys the row. Variants the reference lacks are dropped by opengwasr,
+# with its count message.
+#
+# `from_bfile` says the LD Source was made from TwoSampleMR's own `bfile` argument (#28): then
+# `clump_r2` and `clump_kb` default to TwoSampleMR's old 0.001 and 10000, as `bfile` always did.
+# Everywhere else `clump_r2` and `clump_kb` default to NULL, so opengwasr's defaults apply: the LD
+# resource's own. A value outside what it can answer is refused by opengwasr, and that condition is
+# passed on. A Source's own PLINK Reference (`og_local(gwas = , bfile = )`) has no defaults at all:
+# opengwasr requires `r2` and `kb` for it (ADR 0006; `opengwasr_plink_settings_required`).
 #
 # `by_analysis` is og_clump()'s: each `id.exposure` clumped on its own (TRUE), or all the rows as one
 # set (FALSE). The index rows are returned in the order of `dat`.
@@ -528,31 +526,39 @@ opengwasr_clump <- function(ld_src, dat, pval_column, p1, r2, kb, from_bfile, by
   }
   p <- as.numeric(dat[[pval_column]])
   p[is.na(p)] <- 1
-  if (from_bfile) {
-    alid <- paste0("1:", seq_len(nrow(dat)), ":A:C")
+  snp <- as.character(dat$SNP)
+  rsid <- if ("rsid.exposure" %in% names(dat)) {
+    as.character(dat$rsid.exposure)
   } else {
-    alid <- dat_alids(dat, ld_src)
+    ifelse(grepl(rsid_pattern, snp, ignore.case = TRUE), snp, NA_character_)
   }
-  usable <- !is.na(alid) & p <= p1
-  if (!from_bfile && any(is.na(alid))) {
+  # A PLINK Reference is matched by rsID, so no CPRA is looked up: a row's own, if its SNP is one.
+  plink <- is_plink_source(ld_src)
+  if (plink) {
+    cpra <- ifelse(grepl(cpra_pattern, toupper(snp)), toupper(snp), paste0("1:", seq_len(nrow(dat)), ":A:C"))
+  } else {
+    cpra <- dat_cpras(dat, ld_src)
+  }
+  usable <- !is.na(cpra) & p <= p1
+  if (!plink && any(is.na(cpra))) {
     message(
-      sum(is.na(alid)),
-      " variant(s) could not be given an ALID (they need a `SNP` that is an rsID or an ALID, ",
-      "and GRCh38 `chr` and `pos`), so they are left out of the clumping: ",
-      paste(utils::head(dat$SNP[is.na(alid)], 5), collapse = ", "),
-      if (sum(is.na(alid)) > 5) ", ..."
+      sum(is.na(cpra)),
+      " variant(s) could not be given a CPRA (they need a `SNP` that is a CPRA or an rsID that ",
+      "names one variant, or GRCh38 `chr` and `pos` and alleles that do), so they are left out of ",
+      "the clumping: ",
+      paste(utils::head(dat$SNP[is.na(cpra)], 5), collapse = ", "),
+      if (sum(is.na(cpra)) > 5) ", ..."
     )
   }
   d <- data.frame(
-    alid = alid[usable],
+    cpra = cpra[usable],
     z = abs(stats::qnorm(pmax(p[usable], 1e-300) / 2)),
     id = as.character(dat$id.exposure[usable]),
     row = which(usable),
     stringsAsFactors = FALSE
   )
-  if (from_bfile) {
-    rsid <- as.character(dat$SNP[usable])
-    d$rsid <- ifelse(grepl(rsid_pattern, rsid, ignore.case = TRUE), rsid, NA_character_)
+  if (plink || any(!is.na(rsid))) {
+    d$rsid <- rsid[usable]
   }
   out <- opengwasr::og_clump(ld_src, d, r2 = r2, kb = kb, by_analysis = by_analysis)
   index <- sort(unique(out$row))
@@ -564,9 +570,10 @@ opengwasr_clump <- function(ld_src, dat, pval_column, p1, r2, kb, from_bfile, by
   clumped
 }
 
-# The LD matrix of `snps` from the LD Source `ld_src` (ld_source()), as a plain matrix.
-opengwasr_ld_matrix <- function(ld_src, snps, fill_below_t_far) {
-  m <- opengwasr::og_ld_matrix(ld_src, snps, fill_below_t_far = fill_below_t_far)
+# The LD matrix of `snps` (CPRAs, or rsIDs) from the LD Source `ld_src` (ld_source()), as a plain
+# matrix, named by CPRA from an LD Store. `fill` is og_ld_matrix()'s.
+opengwasr_ld_matrix <- function(ld_src, snps, fill = NULL) {
+  m <- opengwasr::og_ld_matrix(ld_src, snps, fill = fill)
   # A plain matrix, as before: opengwasr's provenance and class are left behind.
   m <- unclass(m)
   attr(m, "og_provenance") <- NULL
@@ -585,14 +592,4 @@ carry_columns <- function(to, from, index, columns, type) {
     }
   }
   to
-}
-
-# opengwasr names variants `rsid`, which is NA for a variant without an rsID; `alid` always exists.
-variant_name <- function(d, requested = NULL) {
-  name <- ifelse(is.na(d$rsid), d$alid, d$rsid)
-  if (!is.null(requested)) {
-    # Someone who asked for an ALID gets that ALID back, even where the Analysis also knows an rsID.
-    name[d$alid %in% requested] <- d$alid[d$alid %in% requested]
-  }
-  as.character(name)
 }

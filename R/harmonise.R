@@ -38,6 +38,12 @@
 #' Associations used for MR were Imputed (by Reference Completion) rather than observed in the study.
 #' [mr()] reports the same count as `nsnp_imputed`.
 #'
+#' Data from opengwasr join by `SNP`, which is the CPRA (`chromosome:position:REF:ALT`) on both sides,
+#' with effects for ALT, so `effect_allele` is ALT and `other_allele` is REF. `rsid.exposure` and
+#' `rsid.outcome`, and `r2_pred` and `effective_n` of Imputed Associations (`NA` for Observed ones), are
+#' kept as columns, with each suffix. Harmonisation filters and reweights nothing by `r2_pred`: filter
+#' on `r2_pred.outcome` yourself if you want to.
+#'
 #' @param exposure_dat Output from [read_exposure_data()].
 #' @param outcome_dat Output from [extract_outcome_data()].
 #' @param action Level of strictness in dealing with SNPs.
