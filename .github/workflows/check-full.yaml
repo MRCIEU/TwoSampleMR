@@ -6,9 +6,9 @@
 # usethis::use_github_action("check-standard") will install it.
 on:
   push:
-    branches: [main, master]
+    branches: [main, master, '0.8.0']
   pull_request:
-    branches: [main, master]
+    branches: [main, master, '0.8.0']
   workflow_dispatch:
   schedule:
     - cron: '37 2 * * TUE' # run at 2:37am UTC on Tuesdays
@@ -38,7 +38,6 @@ jobs:
           - {os: ubuntu-latest,   r: '4.3.2'}
           - {os: ubuntu-latest,   r: 'oldrel-3'}
           - {os: ubuntu-latest,   r: 'oldrel-4'}
-          - {os: ubuntu-latest,   r: 'oldrel-5'}  
 
     env:
       GITHUB_PAT: ${{ secrets.GITHUB_TOKEN }}
