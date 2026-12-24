@@ -19,7 +19,7 @@ and \code{rsid.outcome} are present, and the effect allele is the same) get acti
 variants are named on GRCh38's forward strand and its effects are all for ALT, so such rows are
 already aligned, and inferring a strand from allele frequencies could only flip an effect that is
 right. Every other row gets action 2, as before, and one message says how many rows needed
-frequency-based strand inference. For your own data, \code{align_data()} (opengwas/opengwasr#68) puts it
+frequency-based strand inference. For your own data, \code{\link[=align_data]{align_data()}} puts it
 on GRCh38 CPRAs, so no inference is needed. To have action 2 for every row, as in earlier versions,
 pass \code{action = 2}.
 \item \code{action = 1}: Assume all alleles are coded on the forward strand, i.e. do not attempt to flip alleles
@@ -78,3 +78,11 @@ with effects for ALT, so \code{effect_allele} is ALT and \code{other_allele} is 
 kept as columns, with each suffix. Harmonisation filters and reweights nothing by \code{r2_pred}: filter
 on \code{r2_pred.outcome} yourself if you want to.
 }
+\section{Joining your own data to opengwasr's}{
+
+Exposure and outcome join by \code{SNP}. If no row joins, and one side names its variants by rsID and the
+other by CPRA, or a CPRA is lower-cased on one side (\code{\link[=format_data]{format_data()}} lower-cases \code{SNP}),
+\code{harmonise_data()} stops with an error of class \code{twosamplemr_snp_mismatch}. Put your
+own data on GRCh38 CPRAs with \code{\link[=align_data]{align_data()}}.
+}
+

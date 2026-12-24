@@ -179,6 +179,36 @@ random_exp_dat <- format_data(random_df, type = "exposure")
 random_exp_dat
 ```
 
+## Your own data against OpenGWAS: `align_data()`
+
+Data from OpenGWAS name each variant by its CPRA, and your own data usually name it by rsID, so `harmonise_data()` could not join them (it stops with an error of class `twosamplemr_snp_mismatch` if you try). `align_data()` puts your data on GRCh38 CPRAs, with effects for ALT, as OpenGWAS's. It needs the GRCh38 chromosome and position of each variant, so keep them with `chr_col` and `pos_col` when you read the data. Note that `format_data()` lower-cases `SNP`, and `align_data()` sets it to the canonical CPRA again:
+
+```{r, eval=FALSE}
+exposure_dat <- read_exposure_data(
+  "my_gwas.txt",
+  sep = "\t",
+  snp_col = "rsid",
+  beta_col = "beta",
+  se_col = "se",
+  effect_allele_col = "a1",
+  other_allele_col = "a2",
+  eaf_col = "eaf",
+  pval_col = "p",
+  chr_col = "chr",
+  pos_col = "pos"
+) |>
+  align_data()
+```
+
+Then extract the outcome for the aligned CPRAs and harmonise, as for any exposure (the rows are treated as action 1, with no strand inference):
+
+```{r, eval=FALSE}
+outcome_dat <- extract_outcome_data(exposure_dat$SNP, "ebi-a-GCST003116")
+dat <- harmonise_data(exposure_dat, outcome_dat)
+```
+
+The alignment is done by opengwasr's `og_cpra()` and `og_flip()`: through the OpenGWAS API, or offline with a Byte Genome file (`align_data(exposure_dat, genome = "grch38.bytes")`). `SNP` becomes the CPRA, the rsID moves to `rsid.exposure`, rows whose effect allele is REF have their `beta` and `eaf` re-signed and their alleles swapped, and rows that can't be aligned are dropped, with a message counting them by reason (so are repeats of the same CPRA within an exposure, the first being kept). Outcome data from `read_outcome_data()` work the same way.
+
 ## Obtaining instruments from existing catalogues
 
 A number of sources of instruments have already been curated and are available for use. They are provided as data objects in the `MRInstruments` package. To install:

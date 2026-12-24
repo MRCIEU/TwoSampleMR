@@ -37,6 +37,15 @@ and `extract_outcome_data()`:
   through (with `association_status`), and `mr()` reports
   `nsnp_imputed`. Nothing is filtered by them.
 
+Your own data joins opengwasr's by CPRA too. Read it with its GRCh38 `chr` and `pos`, put it on CPRAs with `align_data()`, and harmonise as usual (`harmonise_data()` stops with an error of class `twosamplemr_snp_mismatch` if one side's `SNP` is rsIDs and the other's CPRAs):
+
+```r
+exposure_dat <- read_exposure_data("my_gwas.txt", chr_col = "chr", pos_col = "pos") |>
+  align_data()
+outcome_dat <- extract_outcome_data(exposure_dat$SNP, "ebi-a-GCST003116")
+dat <- harmonise_data(exposure_dat, outcome_dat)
+```
+
 ## Installation
 
 Users running Windows and macOS, to install the latest version of
