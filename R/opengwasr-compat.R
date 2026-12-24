@@ -577,14 +577,17 @@ opengwasr_clump <- function(ld_src, dat, pval_column, p1, r2, kb, from_bfile, by
     ifelse(grepl(rsid_pattern, snp, ignore.case = TRUE), snp, NA_character_)
   }
   # A PLINK Reference is matched by rsID, so no CPRA is looked up: a row's own, if its SNP is one.
+  # og_clump() takes rows with an rsID and no CPRA (opengwas/opengwasr#96); a CPRA given is checked
+  # against the marker's alleles (#87), so none is invented.
   plink <- is_plink_source(ld_src)
   inrange <- p <= p1
   if (plink) {
-    cpra <- ifelse(grepl(cpra_pattern, toupper(snp)), toupper(snp), paste0("1:", seq_len(nrow(dat)), ":A:C"))
+    cpra <- ifelse(grepl(cpra_pattern, toupper(snp)), toupper(snp), NA_character_)
+    usable <- inrange & (!is.na(cpra) | !is.na(rsid))
   } else {
     cpra <- dat_cpras(dat, ld_src, usable = inrange)
+    usable <- !is.na(cpra) & inrange
   }
-  usable <- !is.na(cpra) & inrange
   unnamed <- inrange & is.na(cpra)
   if (!plink && any(unnamed)) {
     message(
@@ -603,6 +606,8 @@ opengwasr_clump <- function(ld_src, dat, pval_column, p1, r2, kb, from_bfile, by
     row = which(usable),
     stringsAsFactors = FALSE
   )
+  # On a PLINK Reference with no CPRAs at all, the rows are rsIDs only.
+  if (plink && all(is.na(d$cpra))) d$cpra <- NULL
   if (nrow(d) == 0) {
     # `clump_p1` removed every row, or none could be named: nothing to ask opengwasr.
     return(empty_clumped(dat))
