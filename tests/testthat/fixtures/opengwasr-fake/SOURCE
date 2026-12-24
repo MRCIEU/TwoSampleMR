@@ -1,7 +1,7 @@
 The minimum of opengwasr's fake Data API that serves POST /api/align (and its info), vendored for
 TwoSampleMR's align_data() tests (opengwas/opengwasr#68).
 
-Source: opengwasr commit db8ea17 (main), git -C opengwasr show db8ea17:<path>
+Source: opengwasr commit 210893d (main), git -C opengwasr show 210893d:<path>
   tests/testthat/fake-server.R              -> fake-server.R (unchanged)
   tests/testthat/helper-fake-api.R          -> helper-fake-api.R (only its first three lines
                                                changed, to find fake-server.R and the fixtures here)

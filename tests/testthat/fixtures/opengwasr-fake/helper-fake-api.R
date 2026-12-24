@@ -58,9 +58,14 @@ fake_in_process <- function(app, env) {
 # fails here, loudly, and the method is added below.
 fake_dispatch <- function(app, request) {
   url <- httr2::url_parse(httr2::req_get_url(request))
-  body <- if (httr2::req_get_body_type(request) == "json") {
+  type <- httr2::req_get_body_type(request)
+  body <- if (type == "json") {
     # Serialised as httr2 does it: the body data with the arguments given to `req_body_json()`.
     charToRaw(unclass(rlang::exec(jsonlite::toJSON, request$body$data, !!!request$body$params)))
+  } else if (type %in% c("raw", "string")) {
+    # As written by the caller (api_request()'s JSON, api_json()).
+    data <- request$body$data
+    if (is.character(data)) charToRaw(data) else data
   }
   headers <- httr2::req_get_headers(request, "reveal")
   if (!is.null(body) && is.null(headers[["Content-Type"]])) headers[["Content-Type"]] <- "application/json"

@@ -278,7 +278,9 @@ fake_float32_double <- function(x) {
 # (rows and metadata, or the API's error), found by endpoint and body (parity_key()); the Job,
 # paging and result routes are the usual ones. A Job request with no generated answer is a 500
 # naming it, so a golden query whose requests changed fails loudly rather than reading the fake's
-# own rows. `edit` changes the answers first (test-parity.R's mutation test).
+# own rows. `edit` changes the answers first (test-parity.R's mutation test). A set whose Sources
+# carry the bundled LD Store (`ld$sources`) lists it alone as the API's LD resources (`ld$stores`),
+# and its LD Jobs are answered from answers.json as the others are.
 fake_parity_world <- function(world, set, edit = identity) {
   answers <- edit(read_fixture(file.path("parity", "answers.json")))
   releases <- answers$sources[[set]]
@@ -289,6 +291,7 @@ fake_parity_world <- function(world, set, edit = identity) {
   world$legacy <- list()
   world$retired <- list()
   world$parity <- stats::setNames(answers$answers, vapply(answers$answers, function(a) parity_key(a$endpoint, a$body), ""))
+  if (set %in% unlist(answers$ld$sources)) world$ld_stores <- answers$ld$stores
   world$mode$parity <- TRUE
   world
 }
@@ -1181,8 +1184,10 @@ fake_api <- function(world = fake_world()) {
       res$set_status(500)$set_type("text/plain")$send(paste("The parity fake has no generated answer for", key))
     } else if (!is.null(found$error)) {
       error <- found$error
+      # 17 significant digits, as a Job's are (submit_job()), so a double (an LD resource's t_far)
+      # reaches the client as the generator wrote it.
       res$set_status(error$status)$send_json(c(error$body, list(detail = error$body)), auto_unbox = TRUE,
-                                             null = "null", digits = NA)
+                                             null = "null", digits = I(17))
     } else {
       submit_job(req, res, endpoint, body, found$rows, if (length(found$metadata) > 0) found$metadata)
     }
@@ -1628,6 +1633,7 @@ fake_api <- function(world = fake_world()) {
     if (busy_refusal(req, res, "submit")) return()
     body <- req$json %||% list()
     received(req, endpoint, body)
+    if (parity_job(req, res, endpoint, body)) return()
     # Renamed in ogdb-api#244: a body that still sends `alids` is told so (ld_models.py:146-149,
     # errors.py ALIDS_RENAMED), before anything else is checked.
     if (!is.null(body$alids) && is.null(body$variants)) {
@@ -1880,7 +1886,8 @@ fake_api <- function(world = fake_world()) {
     env <- req$app$locals$bodies
     keys <- ls(env)
     keys <- keys[order(as.integer(sub("^b", "", keys)))]
-    res$send_json(lapply(keys, function(k) get(k, envir = env)), auto_unbox = TRUE, null = "null", digits = NA)
+    # 17 significant digits: a test reads back the very double each body carried.
+    res$send_json(lapply(keys, function(k) get(k, envir = env)), auto_unbox = TRUE, null = "null", digits = I(17))
   })
   # Submissions, completions (a status look that found the Job succeeded), cancellations, in the order they happened.
   app$get("/_fake/events", function(req, res) {
