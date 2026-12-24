@@ -2,12 +2,6 @@
 
 a_id <- "contract:a"
 
-# The fake Data API is not in the built package (.Rbuildignore): its tests skip from a tarball.
-if (!exists("local_fake_api")) {
-  local_fake_api <- function(...) {
-    skip("opengwasr's fake Data API is vendored in the repository only, not in the built package.")
-  }
-}
 genome_path <- function() system.file("genome", "grch38.bytes", package = "opengwasr")
 
 # SNVs of the example Store Release, as a user's file: chr and pos on GRCh38, alleles in the
@@ -296,7 +290,7 @@ test_that("rows missing chr, pos or an allele: dropped and counted, on a Byte Ge
   expect_match(msgs, "invalid_allele", all = FALSE)
 })
 
-# --- Through opengwasr's fake Data API (vendored in fixtures/opengwasr-fake), nothing mocked -------
+# --- Through opengwasr's fake Data API (opengwasr::og_fake_api()), nothing mocked ----------------
 
 # The fake answers opengwasr's recorded align table: rows 1 and 3 align (the second needs
 # re-signing), 6 is an allele_not_reference and 8 is off_sequence.

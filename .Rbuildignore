@@ -24,5 +24,3 @@ cache$
 ^\.positai$
 ^\.claude$
 ^justfile$
-^tests/testthat/fixtures/opengwasr-fake$
-^tests/testthat/helper-opengwasr-fake\.R$

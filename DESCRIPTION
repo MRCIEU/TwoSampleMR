@@ -51,6 +51,7 @@ Imports:
     tidyr
 Suggests:
     Cairo,
+    callr,
     car,
     markdown,
     MendelianRandomization,
@@ -60,12 +61,13 @@ Suggests:
     randomForest,
     rlang,
     testthat,
+    webfakes,
     withr
 VignetteBuilder:
     knitr
 Remotes:
     gqi/MRMix,
-    opengwas/opengwasr@db8ea1738a91575cba3cbbcee2b3bfb5ffc5b14b,
+    opengwas/opengwasr@1806eae8c75089c6324a411ef99836ab9a94a2b6,
     mrcieu/MRInstruments,
     MRPRESSO=rondolab/MR-PRESSO,
     qingyuanzhao/mr.raps,
