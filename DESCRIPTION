@@ -67,7 +67,7 @@ VignetteBuilder:
     knitr
 Remotes:
     gqi/MRMix,
-    opengwas/opengwasr@1806eae8c75089c6324a411ef99836ab9a94a2b6,
+    opengwas/opengwasr@55dd1dff6e2f51962189719a72955375515988b7,
     mrcieu/MRInstruments,
     MRPRESSO=rondolab/MR-PRESSO,
     qingyuanzhao/mr.raps,
