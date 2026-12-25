@@ -59,7 +59,7 @@ available_outcomes <- function(opengwas_jwt = NULL, src = twosamplemr_source()) 
 #' @param src A Source from opengwasr: [opengwasr::og_api()], or a Local Source, [opengwasr::og_local()], which reads Store Releases you have downloaded. The default, [opengwasr::og_api()] (named as TwoSampleMR's), is made only when it is needed.
 #'
 #' @export
-#' @return Dataframe of summary statistics for all available outcomes
+#' @return Data frame of outcome summary statistics, or `NULL` if no usable associations are returned.
 extract_outcome_data <- function(
   snps,
   outcomes,

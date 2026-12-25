@@ -42,7 +42,7 @@ extract_outcome_data(
 \item{src}{A Source from opengwasr: \code{\link[opengwasr:og_api]{opengwasr::og_api()}}, or a Local Source, \code{\link[opengwasr:og_local]{opengwasr::og_local()}}, which reads Store Releases you have downloaded. The default, \code{\link[opengwasr:og_api]{opengwasr::og_api()}} (named as TwoSampleMR's), is made only when it is needed.}
 }
 \value{
-Dataframe of summary statistics for all available outcomes
+Data frame of outcome summary statistics, or \code{NULL} if no usable associations are returned.
 }
 \description{
 The data come from opengwasr (see \code{\link[opengwasr:og_associations]{opengwasr::og_associations()}}).

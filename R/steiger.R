@@ -78,8 +78,8 @@ steiger_sensitivity <- function(rgx_o, rgy_o, ...) {
 #'
 #' @param p_exp Vector of p-values of SNP-exposure
 #' @param p_out Vector of p-values of SNP-outcome
-#' @param n_exp Sample sizes for p_exp
-#' @param n_out Sample sizes for p_out
+#' @param n_exp Sample sizes for p_exp, one per variant or a single value for all
+#' @param n_out Sample sizes for p_out, one per variant or a single value for all
 #' @param r_exp Vector of absolute correlations for SNP-exposure
 #' @param r_out Vector of absolute correlations for SNP-outcome
 #' @param r_xxo Measurement precision of exposure
@@ -107,21 +107,37 @@ mr_steiger <- function(p_exp, p_out, n_exp, n_out, r_exp, r_out, r_xxo = 1, r_yy
   r_exp <- abs(r_exp)
   r_out <- abs(r_out)
 
+  # A single sample size applies to every variant.
+  if (length(n_exp) == 1) {
+    n_exp <- rep_len(n_exp, length(r_exp))
+  }
+  if (length(n_out) == 1) {
+    n_out <- rep_len(n_out, length(r_out))
+  }
+
   ir_exp <- is.na(r_exp)
   ir_out <- is.na(r_out)
 
   ip_exp <- is.na(p_exp) | is.na(n_exp)
   ip_out <- is.na(p_out) | is.na(n_out)
 
-  if (any(ir_exp)) {
-    r_exp[ir_exp] <- get_r_from_pn(p_exp[ir_exp & !ip_exp], n_exp[ir_exp & !ip_exp])
+  # Fill in a missing r from p and n only where both are available; the rest stay NA.
+  fill_exp <- ir_exp & !ip_exp
+  fill_out <- ir_out & !ip_out
+  if (any(fill_exp)) {
+    r_exp[fill_exp] <- get_r_from_pn(p_exp[fill_exp], n_exp[fill_exp])
   }
-  if (any(ir_out)) {
-    r_out[ir_out] <- get_r_from_pn(p_out[ir_out & !ip_out], n_out[ir_out & !ip_out])
+  if (any(fill_out)) {
+    r_out[fill_out] <- get_r_from_pn(p_out[fill_out], n_out[fill_out])
   }
 
-  r_exp <- sqrt(sum((r_exp[!is.na(r_exp) | is.na(r_out)])^2))
-  r_out <- sqrt(sum((r_out[!is.na(r_exp) | is.na(r_out)])^2))
+  # Sum over the same variants for both traits: those with an r for each.
+  keep <- !is.na(r_exp) & !is.na(r_out)
+  r_exp <- sqrt(sum(r_exp[keep]^2))
+  r_out <- sqrt(sum(r_out[keep]^2))
+  # The sample sizes of the variants in the sums.
+  n_exp_mean <- mean(n_exp[keep], na.rm = TRUE)
+  n_out_mean <- mean(n_out[keep], na.rm = TRUE)
 
   stopifnot(r_xxo <= 1 & r_xxo >= 0)
   stopifnot(r_yyo <= 1 & r_yyo >= 0)
@@ -131,8 +147,8 @@ mr_steiger <- function(p_exp, p_out, n_exp, n_out, r_exp, r_out, r_xxo = 1, r_yy
 
   sensitivity <- steiger_sensitivity(r_exp, r_out, ...)
 
-  rtest <- psych::r.test(n = mean(n_exp), n2 = mean(n_out), r12 = r_exp, r34 = r_out)
-  rtest_adj <- psych::r.test(n = mean(n_exp), n2 = mean(n_out), r12 = r_exp_adj, r34 = r_out_adj)
+  rtest <- psych::r.test(n = n_exp_mean, n2 = n_out_mean, r12 = r_exp, r34 = r_out)
+  rtest_adj <- psych::r.test(n = n_exp_mean, n2 = n_out_mean, r12 = r_exp_adj, r34 = r_out_adj)
   l <- list(
     r2_exp = (r_exp)^2,
     r2_out = (r_out)^2,

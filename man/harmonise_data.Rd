@@ -77,6 +77,10 @@ with effects for ALT, so \code{effect_allele} is ALT and \code{other_allele} is 
 \code{rsid.outcome}, and \code{r2_pred} and \code{effective_n} of Imputed Associations (\code{NA} for Observed ones), are
 kept as columns, with each suffix. Harmonisation filters and reweights nothing by \code{r2_pred}: filter
 on \code{r2_pred.outcome} yourself if you want to.
+
+The columns \code{remove}, \code{palindromic}, \code{ambiguous} and \code{action} are used internally. If \code{exposure_dat} or
+\code{outcome_dat} has a column with one of these names, it is renamed with a \code{.exposure} or \code{.outcome} suffix,
+with a warning.
 }
 \section{Joining your own data to opengwasr's}{
 

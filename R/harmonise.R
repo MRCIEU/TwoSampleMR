@@ -44,6 +44,10 @@
 #' kept as columns, with each suffix. Harmonisation filters and reweights nothing by `r2_pred`: filter
 #' on `r2_pred.outcome` yourself if you want to.
 #'
+#' The columns `remove`, `palindromic`, `ambiguous` and `action` are used internally. If `exposure_dat` or
+#' `outcome_dat` has a column with one of these names, it is renamed with a `.exposure` or `.outcome` suffix,
+#' with a warning.
+#'
 #' @param exposure_dat Output from [read_exposure_data()].
 #' @param outcome_dat Output from [extract_outcome_data()].
 #' @param action Level of strictness in dealing with SNPs. The default, `NULL`, is "auto": each row is
@@ -76,7 +80,19 @@ harmonise_data <- function(exposure_dat, outcome_dat, action = NULL) {
   if (auto) action <- NA_integer_
   stopifnot(all(action %in% 1:3) || auto)
   check_required_columns(exposure_dat, "exposure")
+  if (
+    is.null(outcome_dat) ||
+      (is.data.frame(outcome_dat) && nrow(outcome_dat) == 0L && ncol(outcome_dat) == 0L)
+  ) {
+    stop(
+      "No outcome data to harmonise. Check whether the requested SNPs match the outcome dataset ",
+      "and whether the outcome data were formatted successfully.",
+      call. = FALSE
+    )
+  }
   check_required_columns(outcome_dat, "outcome")
+  exposure_dat <- rename_reserved_columns(exposure_dat, "exposure")
+  outcome_dat <- rename_reserved_columns(outcome_dat, "outcome")
   res.tab <- merge(outcome_dat, exposure_dat, by = "SNP")
   if (nrow(res.tab) == 0) check_snp_naming(exposure_dat, outcome_dat)
   ncombinations <- length(unique(res.tab$id.outcome))
@@ -190,11 +206,20 @@ harmonise_cleanup_variables <- function(res.tab) {
   res.tab$eaf.outcome[res.tab$eaf.outcome == "NR "] <- NA
   res.tab$eaf.outcome <- as.numeric(res.tab$eaf.outcome)
 
-  # convert alleles to upper case
-  res.tab$effect_allele.exposure <- toupper(res.tab$effect_allele.exposure)
-  res.tab$other_allele.exposure <- toupper(res.tab$other_allele.exposure)
-  res.tab$effect_allele.outcome <- toupper(res.tab$effect_allele.outcome)
-  res.tab$other_allele.outcome <- toupper(res.tab$other_allele.outcome)
+  # convert alleles to upper case; an allele column read as logical (e.g. all T by
+  # read.csv()) is converted back to "T"/"F" first, as format_data() does
+  allele_cols <- c(
+    "effect_allele.exposure",
+    "other_allele.exposure",
+    "effect_allele.outcome",
+    "other_allele.outcome"
+  )
+  for (col in allele_cols) {
+    if (is.logical(res.tab[[col]])) {
+      res.tab[[col]] <- substr(as.character(res.tab[[col]]), 1, 1)
+    }
+    res.tab[[col]] <- toupper(res.tab[[col]])
+  }
   res.tab$other_allele.outcome[res.tab$other_allele.outcome == ""] <- NA
 
   return(res.tab)
@@ -856,6 +881,42 @@ harmonise <- function(dat, tolerance, action) {
   return(d)
 }
 
+
+# harmonise() and harmonise_data() add columns with these names. An input column with one of them
+# would be renamed by merge(), after which the internal column is no longer found (so, for example,
+# no variant was removed for incompatible alleles), so rename the input's column first.
+rename_reserved_columns <- function(dat, type) {
+  reserved <- intersect(c("remove", "palindromic", "ambiguous", "action"), names(dat))
+  if (length(reserved) == 0) {
+    return(dat)
+  }
+  new_names <- paste0(reserved, ".", type)
+  taken <- new_names %in% names(dat)
+  if (any(taken)) {
+    stop(
+      "The ",
+      type,
+      " data have columns named ",
+      paste0("'", reserved[taken], "'", collapse = ", "),
+      ", which harmonise_data() uses internally, and also ",
+      paste0("'", new_names[taken], "'", collapse = ", "),
+      ". Please rename or remove them.",
+      call. = FALSE
+    )
+  }
+  warning(
+    "The ",
+    type,
+    " data have columns named ",
+    paste0("'", reserved, "'", collapse = ", "),
+    ", which harmonise_data() uses internally. Renaming to ",
+    paste0("'", new_names, "'", collapse = ", "),
+    ".",
+    call. = FALSE
+  )
+  names(dat)[match(reserved, names(dat))] <- new_names
+  dat
+}
 
 check_required_columns <- function(dat, type = "exposure") {
   required_columns <- c(

@@ -194,7 +194,7 @@ mr_forest_plot <- function(singlesnp_results, exponentiate = FALSE, category_col
       sep_row$category <- "Summary"
       d <- rbind(d, sep_row)
 
-      d$SNP <- ordered(d$SNP, levels = c(am, "", nom))
+      d$SNP <- ordered(d$SNP, levels = unique(c(am, "", nom)))
 
       # Build colour palette for categories
       cats <- sort(unique(snp_rows$category))
@@ -237,7 +237,7 @@ mr_forest_plot <- function(singlesnp_results, exponentiate = FALSE, category_col
       d$up[nrow(d) - 1] <- NA
       d$lo[nrow(d) - 1] <- NA
 
-      d$SNP <- ordered(d$SNP, levels = c(am, "", nom))
+      d$SNP <- ordered(d$SNP, levels = unique(c(am, "", nom)))
     }
 
     xint <- 0

@@ -13,7 +13,7 @@
 #' including sample size and outcome category.
 #' This assumes the MR analysis was performed using outcome GWAS(s) contained in OpenGWAS.
 #'
-#' If \code{ao_slc} is set to \code{TRUE} then the user must supply their own study level characteristics.
+#' If \code{ao_slc} is set to \code{FALSE} then the user must supply their own study level characteristics.
 #' This is useful when the user has supplied their own outcome GWAS results (i.e. they are not in OpenGWAS).
 #'
 #' @param mr_res Results from [mr()].
@@ -91,6 +91,10 @@ format_mr_results <- function(
     index = dat$index,
     stringsAsFactors = FALSE
   )
+
+  if (nrow(dat) == 0L) {
+    return(dat)
+  }
 
   # if (fix_capitals)
   # {
@@ -524,7 +528,7 @@ forest_plot_names <- function(dat, section = NULL, bottom = TRUE) {
 #' @param xlab x-axis label. If `in_columns=TRUE` then the exposure values are appended to the end of `xlab`. e.g. if `xlab="Effect of"` then x-labels will read `"Effect of exposure1"`, `"Effect of exposure2"` etc. Otherwise will be printed as is.
 #' @param xlim limit x-axis range. Provide vector of length 2, with lower and upper bounds. The default is `NULL`.
 #' @param trans Transformation to apply to x-axis. e.g. `"identity"`, `"log2"`, etc. The default is `"identity"`.
-#' @param ao_slc retrieve sample size and subcategory from [available_outcomes()]. If set to `FALSE` then `mr_res` must contain the following additional columns: `sample_size` and `subcategory`. The default behaviour is to use [available_outcomes()] to retrieve sample size and subcategory.
+#' @param ao_slc Retrieve sample size and subcategory from [available_outcomes()]. For local outcomes, set this to `FALSE` and supply `sample_size` and `subcategory` in `mr_res`.
 #' @param priority Name of category to prioritise at the top of the forest plot. The default is `"Cardiometabolic"`.
 #'
 #' @export
@@ -553,6 +557,16 @@ forest_plot <- function(
     ao_slc = ao_slc,
     priority = priority
   )
+  if (nrow(dat) == 0L) {
+    message <- "No results to plot. Check the selected MR methods."
+    if (ao_slc) {
+      message <- paste(
+        message,
+        "For local outcomes, set ao_slc = FALSE and supply sample_size and subcategory."
+      )
+    }
+    stop(message, call. = FALSE)
+  }
   if (group_single_categories) {
     temp <- subset(dat, !duplicated(outcome))
     tab <- table(temp$subcategory)
