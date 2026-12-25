@@ -132,7 +132,7 @@ mr_rucker_internal <- function(dat, parameters = default_parameters()) {
   Q_pval_ivw <- stats::pchisq(Q_ivw, Q_df_ivw, lower.tail = FALSE)
   phi_ivw <- Q_ivw / (nsnp - 1)
 
-  se_ivw_fe <- stats::coefficients(mod_ivw)[1, 2] / max(mod_ivw$sigma, 1)
+  se_ivw_fe <- stats::coefficients(mod_ivw)[1, 2] / mod_ivw$sigma
   if (parameters$test_dist == "z") {
     pval_ivw_fe <- stats::pnorm(abs(b_ivw_fe / se_ivw_fe), lower.tail = FALSE) * 2
   } else {
@@ -141,17 +141,14 @@ mr_rucker_internal <- function(dat, parameters = default_parameters()) {
 
   # IVW MRE
   b_ivw_re <- b_ivw_fe
-  # se_ivw_re <- sqrt(phi_ivw / sum(w))
-  se_ivw_re <- stats::coefficients(mod_ivw)[1, 2]
-  # pval_ivw_re <- pt(abs(b_ivw_re/se_ivw_re), nsnp-1, lower.tail=FALSE) * 2
+  # Multiplicative random effects: the fixed effects SE scaled by the residual
+  # SE, which is not allowed to go below 1, as in mr_ivw(). Under
+  # under-dispersion (sigma < 1) this equals the fixed effects SE.
+  se_ivw_re <- stats::coefficients(mod_ivw)[1, 2] / min(1, mod_ivw$sigma)
   if (parameters$test_dist == "z") {
-    pval_ivw_re <- stats::pnorm(
-      abs(stats::coefficients(mod_ivw)[1, 1] / stats::coefficients(mod_ivw)[1, 2]),
-      lower.tail = FALSE
-    ) *
-      2
+    pval_ivw_re <- stats::pnorm(abs(b_ivw_re / se_ivw_re), lower.tail = FALSE) * 2
   } else {
-    pval_ivw_re <- stats::coefficients(mod_ivw)[1, 4]
+    pval_ivw_re <- stats::pt(abs(b_ivw_re / se_ivw_re), nsnp - 1, lower.tail = FALSE) * 2
   }
 
   # Egger FE
@@ -170,9 +167,9 @@ mr_rucker_internal <- function(dat, parameters = default_parameters()) {
   Q_pval_egger <- stats::pchisq(Q_egger, Q_df_egger, lower.tail = FALSE)
   phi_egger <- Q_egger / (nsnp - 2)
 
-  se1_egger_fe <- stats::coefficients(mod_egger)[2, 2] / max(mod_egger$sigma, 1)
+  se1_egger_fe <- stats::coefficients(mod_egger)[2, 2] / mod_egger$sigma
   pval1_egger_fe <- stats::pt(abs(b1_egger_fe / se1_egger_fe), nsnp - 2, lower.tail = FALSE) * 2
-  se0_egger_fe <- stats::coefficients(mod_egger)[1, 2] / max(mod_egger$sigma, 1)
+  se0_egger_fe <- stats::coefficients(mod_egger)[1, 2] / mod_egger$sigma
   if (parameters$test_dist == "z") {
     pval0_egger_fe <- stats::pnorm(abs(b0_egger_fe / se0_egger_fe), lower.tail = FALSE) * 2
   } else {
@@ -181,18 +178,15 @@ mr_rucker_internal <- function(dat, parameters = default_parameters()) {
 
   # Egger RE
   b1_egger_re <- stats::coefficients(mod_egger)[2, 1]
-  se1_egger_re <- stats::coefficients(mod_egger)[2, 2]
-  pval1_egger_re <- stats::coefficients(mod_egger)[2, 4]
+  # As for IVW, the residual SE is not allowed to go below 1
+  se1_egger_re <- stats::coefficients(mod_egger)[2, 2] / min(1, mod_egger$sigma)
+  pval1_egger_re <- stats::pt(abs(b1_egger_re / se1_egger_re), nsnp - 2, lower.tail = FALSE) * 2
   b0_egger_re <- stats::coefficients(mod_egger)[1, 1]
-  se0_egger_re <- stats::coefficients(mod_egger)[1, 2]
+  se0_egger_re <- stats::coefficients(mod_egger)[1, 2] / min(1, mod_egger$sigma)
   if (parameters$test_dist == "z") {
-    pval0_egger_re <- stats::pnorm(
-      abs(stats::coefficients(mod_egger)[1, 1]) / stats::coefficients(mod_egger)[1, 2],
-      lower.tail = FALSE
-    ) *
-      2
+    pval0_egger_re <- stats::pnorm(abs(b0_egger_re / se0_egger_re), lower.tail = FALSE) * 2
   } else {
-    pval0_egger_re <- stats::coefficients(mod_egger)[1, 4]
+    pval0_egger_re <- stats::pt(abs(b0_egger_re / se0_egger_re), nsnp - 2, lower.tail = FALSE) * 2
   }
 
   results <- data.frame(

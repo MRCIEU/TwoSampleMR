@@ -120,14 +120,14 @@ mr_leaveoneout_plot <- function(leaveoneout_results) {
     d$tot <- 1
     d$tot[d$SNP != "All"] <- 0.01
     d$SNP <- as.character(d$SNP)
-    nom <- d$SNP[d$SNP != "All"]
-    nom <- nom[order(d$b)]
+    snp_rows <- d[d$SNP != "All", ]
+    nom <- snp_rows$SNP[order(snp_rows$b)]
     d <- rbind(d, d[nrow(d), ])
     d$SNP[nrow(d) - 1] <- ""
     d$b[nrow(d) - 1] <- NA
     d$up[nrow(d) - 1] <- NA
     d$lo[nrow(d) - 1] <- NA
-    d$SNP <- ordered(d$SNP, levels = c("All", "", nom))
+    d$SNP <- ordered(d$SNP, levels = unique(c("All", "", nom)))
 
     if (utils::packageVersion("ggplot2") <= "3.5.2") {
       ggplot2::ggplot(d, ggplot2::aes(y = SNP, x = b)) +

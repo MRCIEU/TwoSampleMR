@@ -373,6 +373,8 @@ You can specify various parameters for this function:
 - `r2` = The maximum LD R-square allowed between returned SNPs. Leave it as `NULL` for the LD resource's own threshold: the LD Stores refuse the old `r2 = 0.001` within 10,000 kb, and opengwasr's refusal is passed on as it is.
 - `kb` = The distance in which to search for LD R-square values. Leave it as `NULL` for the LD resource's own window.
 
+With the default settings (`p1 = 5e-8`, `clump = 1`, and `r2` and `kb` unset), `extract_instruments()` reads the Clumps OpenGWAS stored for each Analysis, when the request matches how they were made; otherwise opengwasr clumps the top hits on the fly in the matching LD Store.
+
 By changing the `p1` parameter it is possible to obtain SNP effects for constructing polygenic risk scores. At most 10,000 variants are returned for each study.
 
 ### Downloaded Store Releases
@@ -405,7 +407,7 @@ The variants are ranked by their p-values, and amongst those SNPs that have LD R
 c(unclumped = nrow(bmi_unclumped_dat), clumped = nrow(bmi_exp_dat))
 ```
 
-The `clump_data()` function takes any data frame that has been formatted to be an exposure data type of data frame. It needs each variant to be named by a CPRA, `chromosome:position:REF:ALT` on GRCh38, or an rsID (the `SNP` column), and, for an rsID that names more than one variant, the GRCh38 `chr.exposure` and `pos.exposure` columns (use `chr_col` and `pos_col` in `format_data()`) and alleles to tell them apart. Note that `format_data()` lower-cases `SNP`, so give CPRAs from your own files to opengwasr as they are, in upper case. Variants it cannot name, or that the LD reference does not hold, are left out of the result, with a message or warning. Note that for the instruments in the MRInstruments package the SNPs are already LD clumped.
+The `clump_data()` function takes any data frame that has been formatted to be an exposure data type of data frame. It needs each variant to be named by a CPRA, `chromosome:position:REF:ALT` on GRCh38, or an rsID (the `SNP` column), and, for an rsID that names more than one variant, the GRCh38 `chr.exposure` and `pos.exposure` columns (use `chr_col` and `pos_col` in `format_data()`) and alleles to tell them apart. Note that `format_data()` lower-cases `SNP`, so give CPRAs from your own files to opengwasr as they are, in upper case. Variants it cannot name, or that the LD reference does not hold, are left out of the result, with a message or warning. The `gwas_catalog` table in MRInstruments is a curated set of published associations that TwoSampleMR does not pre-clump. Check LD among the SNPs selected from the catalogue and clump them when your MR method requires independent instruments.
 
 **Note:** The LD references only hold variants that are common in the reference sample.
 
