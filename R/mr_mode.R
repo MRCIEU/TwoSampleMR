@@ -211,8 +211,11 @@ mr_mode <- function(dat, parameters = default_parameters(), mode_method = "all")
   )
   se_Mode <- apply(beta_Mode.boot, 2, stats::mad)
 
-  CIlow_Mode <- beta_Mode - stats::qnorm(1 - alpha / 2) * se_Mode
-  CIupp_Mode <- beta_Mode + stats::qnorm(1 - alpha / 2) * se_Mode
+  # Use the same t distribution (df = length(b_exp) - 1) for CIs and p-values
+  # so they agree when the number of SNPs is small (issue #558).
+  t_crit <- stats::qt(1 - alpha / 2, df = length(b_exp) - 1)
+  CIlow_Mode <- beta_Mode - t_crit * se_Mode
+  CIupp_Mode <- beta_Mode + t_crit * se_Mode
 
   P_Mode <- stats::pt(abs(beta_Mode / se_Mode), df = length(b_exp) - 1, lower.tail = FALSE) * 2
 

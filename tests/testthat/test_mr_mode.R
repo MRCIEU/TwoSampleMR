@@ -75,3 +75,20 @@ test_that("mr_mode() returns NA when fewer than 3 SNPs have non-zero beta.exposu
   expect_match(warnings[1], "Removing 2 SNP\\(s\\)")
   expect_match(warnings[2], "Need at least 3 SNPs")
 })
+
+test_that("mr_mode() CIs and p-values use the same t distribution (issue #558)", {
+  d3 <- dat[1:3, ]
+  for (alpha in c(0.05, 0.01)) {
+    params <- default_parameters()
+    params$alpha <- alpha
+    set.seed(1234)
+    m <- mr_mode(d3, parameters = params)
+    t_crit <- stats::qt(1 - alpha / 2, df = nrow(d3) - 1)
+    expect_equal(m$ci_low, m$b - t_crit * m$se)
+    expect_equal(m$ci_upp, m$b + t_crit * m$se)
+    expect_equal(m$ci_low <= 0 & m$ci_upp >= 0, m$pval >= alpha)
+    expect_true(all(
+      (m$ci_upp - m$ci_low) > (2 * stats::qnorm(1 - alpha / 2) * m$se)
+    ))
+  }
+})
