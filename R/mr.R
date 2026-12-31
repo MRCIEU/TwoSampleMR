@@ -675,7 +675,8 @@ linreg <- function(x, y, w = rep(x, 1)) {
 #' \item{dat}{Original data used for MR Egger regression}
 #' }
 mr_egger_regression_bootstrap <- function(b_exp, b_out, se_exp, se_out, parameters) {
-  if (sum(!is.na(b_exp) & !is.na(b_out) & !is.na(se_exp) & !is.na(se_out)) < 3) {
+  index <- !is.na(b_exp) & !is.na(b_out) & !is.na(se_exp) & !is.na(se_out)
+  if (sum(index) < 3) {
     return(list(
       b = NA,
       se = NA,
@@ -689,6 +690,11 @@ mr_egger_regression_bootstrap <- function(b_exp, b_out, se_exp, se_out, paramete
       dat = NA
     ))
   }
+  b_exp <- b_exp[index]
+  b_out <- b_out[index]
+  se_exp <- se_exp[index]
+  se_out <- se_out[index]
+
   nboot <- parameters$nboot
   nsnp <- length(b_exp)
   weights <- 1 / se_out^2
@@ -710,18 +716,17 @@ mr_egger_regression_bootstrap <- function(b_exp, b_out, se_exp, se_out, paramete
   ys_mat <- ys_mat * sign(xs_mat)
   xs_mat <- abs(xs_mat)
 
-  # Vectorized weighted linear regression for all bootstrap iterations
-  # For each bootstrap iteration, compute weighted regression coefficients
-  # Using the formula: bhat = cov(x*w, y*w) / var(x*w), ahat = mean(y) - mean(x)*bhat
+  # Weighted linear regression with an intercept for all bootstrap iterations,
+  # the same estimates as lm(ys ~ xs, weights = weights) in mr_egger_regression()
   res <- t(vapply(
     seq_len(nboot),
     function(i) {
       xs <- xs_mat[i, ]
       ys <- ys_mat[i, ]
-      xw <- xs * weights
-      yw <- ys * weights
-      bhat <- stats::cov(xw, yw, use = "pair") / stats::var(xw, na.rm = TRUE)
-      ahat <- mean(ys, na.rm = TRUE) - mean(xs, na.rm = TRUE) * bhat
+      xbar <- stats::weighted.mean(xs, weights)
+      ybar <- stats::weighted.mean(ys, weights)
+      bhat <- sum(weights * (xs - xbar) * (ys - ybar)) / sum(weights * (xs - xbar)^2)
+      ahat <- ybar - xbar * bhat
       c(ahat, bhat)
     },
     numeric(2)

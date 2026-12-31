@@ -90,3 +90,15 @@ test_that("mr_wald_ratio warns with multiple SNPs and returns 0 rows", {
   )
   expect_equal(nrow(res10), 0L)
 })
+
+test_that("MR Egger (bootstrap) uses the same weighted regression as MR Egger", {
+  # SNPs on the line b_out = 0.02 + 0.3 * b_exp, with se_out varying as it does
+  # with allele frequency, and next to no noise in the bootstrap draws
+  b_exp <- c(0.02, 0.03, 0.05, 0.08, 0.12, 0.2)
+  b_out <- 0.02 + 0.3 * b_exp
+  se_out <- c(0.002, 0.003, 0.002, 0.004, 0.008, 0.02) * 1e-4
+  se_exp <- se_out
+  res <- mr_egger_regression_bootstrap(b_exp, b_out, se_exp, se_out, default_parameters())
+  expect_equal(res$b, 0.3, tolerance = 1e-3)
+  expect_equal(res$b_i, 0.02, tolerance = 1e-3)
+})
